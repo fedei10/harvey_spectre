@@ -14,11 +14,13 @@ def _config(conversation_id: str) -> dict:
     return {"configurable": {"thread_id": conversation_id}}
 
 
-async def run_chat(graph, message: str, conversation_id: str | None) -> tuple[str, str]:
+async def run_chat(
+    graph, message: str, conversation_id: str | None, model: str | None = None
+) -> tuple[str, str]:
     conversation_id = conversation_id or str(uuid4())
 
     result = await graph.ainvoke(
-        {"messages": [HumanMessage(content=message)]},
+        {"messages": [HumanMessage(content=message)], "model": model},
         _config(conversation_id),
     )
     response = result["messages"][-1].text
@@ -32,14 +34,16 @@ def _event(payload: dict) -> str:
     return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
 
 
-async def stream_chat(graph, message: str, conversation_id: str | None) -> AsyncIterator[str]:
+async def stream_chat(
+    graph, message: str, conversation_id: str | None, model: str | None = None
+) -> AsyncIterator[str]:
     conversation_id = conversation_id or str(uuid4())
     yield _event({"type": "start", "message_id": str(uuid4()),
                   "conversation_id": conversation_id})
     has_text = False
     try:
         async for chunk, meta in graph.astream(
-            {"messages": [HumanMessage(content=message)]},
+            {"messages": [HumanMessage(content=message)], "model": model},
             _config(conversation_id),
             stream_mode="messages",
         ):

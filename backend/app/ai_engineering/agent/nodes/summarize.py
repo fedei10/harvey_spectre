@@ -5,7 +5,7 @@ from langchain_core.messages import (
     SystemMessage,
     RemoveMessage,
 )
-from langchain_groq import ChatGroq
+from langchain_openai import ChatOpenAI
 
 from app.config import settings
 from app.schemas.agent import AgentState
@@ -46,9 +46,10 @@ async def summarize_conversation(state: AgentState):
     )
 
     # Reasoning tokens count against max_tokens, so leave headroom.
-    summarizer = ChatGroq(
-        model=settings.GROQ_MODEL_NAME,
-        api_key=settings.GROQ_API_KEY.get_secret_value(),
+    summarizer = ChatOpenAI(
+        model=state.get("model") or settings.FREELLMAPI_MODEL_NAME,
+        base_url=settings.FREELLMAPI_BASE_URL,
+        api_key=settings.FREELLMAPI_API_KEY.get_secret_value(),
         temperature=0,
         max_tokens=2000,
         timeout=30.0,

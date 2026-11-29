@@ -29,5 +29,13 @@ class Settings(BaseSettings):
     POSTGRES_SSLMODE: str = "require"
     LANGGRAPH_POOL_MIN_SIZE: int = 1
     LANGGRAPH_POOL_MAX_SIZE: int = 5
+    #FreeLLMAPI
+    FREELLMAPI_BASE_URL: str = "http://localhost:3001/v1"
+    FREELLMAPI_API_KEY: SecretStr
+    FREELLMAPI_MODEL_NAME: str
+    FREELLMAPI_TEMPERATURE: float = 0.2
+    FREELLMAPI_TIMEOUT: float = 30.0
+    FREELLMAPI_MAX_RETRIES: int = 2
+
 
 settings = Settings()

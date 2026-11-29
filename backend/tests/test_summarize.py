@@ -21,9 +21,9 @@ def reply(text: str, finish_reason: str):
 
 class SummarizeTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
-        self.key_patch = patch.object(settings, "GROQ_API_KEY", SecretStr("test-key"))
+        self.key_patch = patch.object(settings, "FREELLMAPI_API_KEY", SecretStr("test-key"))
         self.key_patch.start()
-        self.model_patch = patch("app.ai_engineering.agent.nodes.summarize.ChatGroq")
+        self.model_patch = patch("app.ai_engineering.agent.nodes.summarize.ChatOpenAI")
         self.model = self.model_patch.start().return_value
         self.model.ainvoke = AsyncMock()
 

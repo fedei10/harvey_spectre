@@ -1,36 +1,38 @@
 "use client"
 
-import Link from "next/link"
 import { MoonIcon, SunIcon } from "lucide-react"
 import { useTheme } from "next-themes"
-import { NewChatButton } from "@/components/new-chat-button"
 import { Button } from "@/components/ui/button"
 
-export function SiteHeader() {
+export function HarveyMark() {
+  return (
+    <div className="flex items-center gap-3">
+      <span
+        aria-hidden="true"
+        className="grid size-9 place-items-center rounded-xl bg-primary font-serif text-xl text-primary-foreground"
+      >
+        h.
+      </span>
+      <span className="font-serif text-xl text-foreground">Harvey</span>
+    </div>
+  )
+}
+
+export function SiteHeader({
+  title,
+  sidebarControl,
+}: {
+  title: string
+  sidebarControl: React.ReactNode
+}) {
   const { resolvedTheme, setTheme } = useTheme()
   return (
-    <header className="flex shrink-0 items-center justify-between gap-4 border-b border-border/60 px-5 py-4 sm:px-10">
-      <Link
-        href="/"
-        aria-label="Harvey home"
-        className="flex items-center gap-3"
-      >
-        <span
-          aria-hidden="true"
-          className="flex size-9 items-center justify-center rounded-xl bg-primary font-serif text-xl text-primary-foreground"
-        >
-          h.
-        </span>
-        <span className="flex flex-col">
-          <span className="text-sm font-semibold tracking-[0.18em]">
-            HARVEY
-          </span>
-          <span className="hidden text-[11px] text-muted-foreground sm:inline">
-            A little clarity goes a long way.
-          </span>
-        </span>
-      </Link>
-      <div className="flex items-center gap-2">
+    <header className="shrink-0 border-b border-border/60">
+      <div className="chat-column flex h-14 min-w-0 items-center gap-2">
+        {sidebarControl}
+        <h1 className="min-w-0 flex-1 truncate px-1 text-sm font-medium">
+          {title}
+        </h1>
         <Button
           variant="ghost"
           size="icon"
@@ -40,7 +42,6 @@ export function SiteHeader() {
           <SunIcon className="hidden dark:block" />
           <MoonIcon className="dark:hidden" />
         </Button>
-        <NewChatButton />
       </div>
     </header>
   )

@@ -1,0 +1,10 @@
+{
+  "dependencies": {
+    "agentql": "^1.18.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^26.6.6"
+  },
+  "scripts": {}
+}

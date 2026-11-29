@@ -19,7 +19,7 @@ export function useBackendChat() {
     []
   )
 
-  async function sendMessage(text: string) {
+  async function sendMessage(text: string, model?: string) {
     if (!text.trim() || active.current) return
     const controller = new AbortController()
     active.current = controller
@@ -45,6 +45,7 @@ export function useBackendChat() {
         body: JSON.stringify({
           message: text.trim(),
           conversation_id: conversation.current,
+          model,
         }),
         signal: controller.signal,
       })

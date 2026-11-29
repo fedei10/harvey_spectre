@@ -4,6 +4,7 @@ export const maxDuration = 120
 
 const requestSchema = z.object({
   message: z.string().trim().min(1),
+  model: z.string().trim().min(1).optional(),
   conversation_id: z.string().min(1).max(200),
 })
 

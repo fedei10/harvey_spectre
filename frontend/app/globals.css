@@ -180,3 +180,24 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+.chat-workspace,
+.chat-sidebar-panel {
+  background: color-mix(in oklch, var(--background) 88%, var(--primary) 12%);
+}
+
+.chat-column {
+  width: 100%;
+  max-width: 48rem;
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 3.5vw, 2rem);
+}
+
+.session-create {
+  background: color-mix(in oklch, var(--card) 86%, var(--background));
+}
+
+.session-row[aria-current="page"] {
+  background: color-mix(in oklch, var(--primary) 12%, var(--background));
+  color: var(--foreground);
+}

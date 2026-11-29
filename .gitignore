@@ -1,3 +1,18 @@
+# Track only the two applications and this file at the repository root.
+/*
+!/.gitignore
+!/backend/
+!/frontend/
+
+# Python virtual environments, including renamed local copies.
+venv/
+.venv/
+venv.*/
+.venv.*/
+
+# Generated analysis output.
+graphify-out/
+
 # Local secrets and environment overrides (keep example files trackable).
 .env
 .env.*
