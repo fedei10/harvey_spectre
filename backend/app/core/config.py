@@ -33,6 +33,7 @@ class Settings(DatasetSettings, ElasticsearchSettings):
     FREELLMAPI_TEMPERATURE: float = 0.2
     FREELLMAPI_TIMEOUT: float = 30.0
     FREELLMAPI_MAX_RETRIES: int = 2
+    WEB_SEARCH_TIMEOUT: float = 10.0
 
 
 settings = Settings()

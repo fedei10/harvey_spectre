@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, patch
 import httpx
 from openai import APIConnectionError as OpenAIConnectionError
 from langchain_core.messages import AIMessage
+from langchain_core.tools import tool
 from langgraph.checkpoint.memory import InMemorySaver
 from groq import APIConnectionError, APITimeoutError, AuthenticationError, RateLimitError
 from pydantic import SecretStr
@@ -15,6 +16,12 @@ from app.main import app
 from app.services.chat import run_chat
 
 
+@tool("test_echo")
+def echo_tool(value: str) -> str:
+    """Return a value for the agent tool-loop test."""
+    return value
+
+
 class ChatTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         async def authenticated():
@@ -22,7 +29,10 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         app.dependency_overrides[current_user] = authenticated
         self.addCleanup(app.dependency_overrides.pop, current_user)
 
-        app.state.graph = build_graph(InMemorySaver())
+        app.state.graph = build_graph(
+            checkpointer=InMemorySaver(),
+            tools=[],
+        )
         self.client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
         self.model_patch = patch("app.ai_engineering.agent.nodes.llm.ChatOpenAI")
         self.model = self.model_patch.start()
@@ -54,14 +64,25 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.model.call_args.kwargs["api_key"], "test-key")
 
     async def test_tool_result_returns_to_model(self):
+        app.state.graph = build_graph(
+            checkpointer=InMemorySaver(),
+            tools=[echo_tool],
+        )
         self.bound.ainvoke.side_effect = [
-            AIMessage(content="", tool_calls=[{"name": "get_current_time", "args": {}, "id": "clock-call"}]),
-            AIMessage(content="The current time is available."),
+            AIMessage(
+                content="",
+                tool_calls=[{
+                    "name": "test_echo",
+                    "args": {"value": "available"},
+                    "id": "echo-call",
+                }],
+            ),
+            AIMessage(content="The tool result is available."),
         ]
-        response = await self.client.post("/v1/chat", json={"message": "What time is it?"})
+        response = await self.client.post("/v1/chat", json={"message": "Use the test tool."})
         self.assertEqual(response.status_code, 200)
         bound_tools = self.model.return_value.bind_tools.call_args.args[0]
-        self.assertEqual([tool.name for tool in bound_tools], ["get_current_time"])
+        self.assertEqual([bound_tool.name for bound_tool in bound_tools], ["test_echo"])
         self.assertEqual(self.bound.ainvoke.await_count, 2)
         self.assertEqual(self.bound.ainvoke.call_args.args[0][-1].type, "tool")
 

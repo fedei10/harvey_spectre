@@ -16,6 +16,13 @@ import {
   MessageResponse,
 } from "@/components/ai-elements/message"
 import { Shimmer } from "@/components/ai-elements/shimmer"
+import {
+  Tool,
+  ToolContent,
+  ToolHeader,
+  ToolInput,
+  ToolOutput,
+} from "@/components/ai-elements/tool"
 import { type ChatMessage as BackendMessage } from "@/lib/chat-stream"
 
 export function ChatMessage({
@@ -61,12 +68,45 @@ export function ChatMessage({
           ) : null}
         </span>
       </div>
-      <MessageContent className="w-full text-[15px] leading-7">
-        <MessageResponse isAnimating={isStreaming}>{message.text}</MessageResponse>
-      </MessageContent>
+      {message.tools?.map((activity) => (
+        <Tool key={activity.id} defaultOpen={activity.state !== "complete"}>
+          <ToolHeader
+            type="dynamic-tool"
+            toolName={activity.name}
+            title={toolTitle(activity.name)}
+            state={
+              activity.state === "running"
+                ? "input-available"
+                : activity.state === "error"
+                  ? "output-error"
+                  : "output-available"
+            }
+          />
+          <ToolContent>
+            <ToolInput input={activity.input} />
+            <ToolOutput
+              output={activity.output}
+              errorText={activity.error}
+            />
+          </ToolContent>
+        </Tool>
+      ))}
+      {message.text && (
+        <MessageContent className="w-full text-[15px] leading-7">
+          <MessageResponse isAnimating={isStreaming}>
+            {message.text}
+          </MessageResponse>
+        </MessageContent>
+      )}
       {!isStreaming && message.text && <CopyAction text={message.text} />}
     </Message>
   )
+}
+
+function toolTitle(name: string) {
+  if (name === "web_search") return "Searching the web"
+  if (name === "search_legal_documents") return "Searching legal sources"
+  return name.replaceAll("_", " ")
 }
 
 function CopyAction({ text }: { text: string }) {

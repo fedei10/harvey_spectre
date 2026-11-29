@@ -11,12 +11,11 @@ from app.core.data_config import ElasticsearchSettings
 
 from app.ai_engineering.agent.graph import build_graph
 
-from app.ai_engineering.agent.tools.clock import (
-    get_current_time,
-)
-
 from app.ai_engineering.agent.tools.legal_search import (
     create_legal_search_tool,
+)
+from app.ai_engineering.agent.tools.web_search import (
+    create_web_search_tool,
 )
 
 from app.ai_engineering.legal_rag.retrieval import (
@@ -29,6 +28,9 @@ from app.infrastructure.postgres.checkpoint import (
 
 from app.infrastructure.elasticsearch.client import (
     create_elasticsearch_client,
+)
+from app.infrastructure.providers.freellm_search import (
+    FreeLLMSearchClient,
 )
 
 
@@ -58,11 +60,20 @@ async def lifespan(app: FastAPI):
             retriever=retriever,
         )
 
+        web_search_client = FreeLLMSearchClient(
+            base_url=settings.FREELLMAPI_BASE_URL,
+            api_key=settings.FREELLMAPI_API_KEY.get_secret_value(),
+            timeout=settings.WEB_SEARCH_TIMEOUT,
+        )
+        web_search_tool = create_web_search_tool(
+            client=web_search_client,
+        )
+
         # Centralized tool registry.
 
         tools = [
-            get_current_time,
             legal_search_tool,
+            web_search_tool,
         ]
 
         # Compile the agent graph.

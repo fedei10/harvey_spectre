@@ -1,6 +1,6 @@
 # Harvey Spectre architecture
 
-Harvey Spectre is a Next.js frontend and a FastAPI modular monolith. Clerk authenticates users in Next.js and forwards a session token to FastAPI. The API, conversation service and LangGraph agent share a process. Offline commands import the same legal contracts as the backend. Their invocation is independent of the web server. The previous PostgreSQL legal retriever and indexer have been retired. The agent currently has one tool, `get_current_time`.
+Harvey Spectre is a Next.js frontend and a FastAPI modular monolith. Clerk authenticates users in Next.js and forwards a session token to FastAPI. The API, conversation service and LangGraph agent share a process. Offline commands import the same legal contracts as the backend. Their invocation is independent of the web server. The previous PostgreSQL legal retriever and indexer have been retired. The agent tool registry is injected at startup and contains Elasticsearch legal search plus public web search through FreeLLMAPI.
 
 ## Current deployment
 
@@ -11,6 +11,7 @@ flowchart LR
     N -->|HTTP JSON, SSE and Clerk token| F[FastAPI]
     F -->|in process| G[Conversation service and LangGraph]
     G -->|OpenAI-compatible HTTP| L[FreeLLM provider]
+    G -->|POST /v1/search| L
     G -->|thread checkpoints| P[(PostgreSQL)]
     F -->|health| E[(Elasticsearch)]
     F -->|diagnostics| R[(Redis)]
@@ -47,12 +48,12 @@ backend/
       agent/{graph,state,init_checkpoints}.py
       agent/nodes/{llm,summarize}.py
       agent/prompts/{prompts.py,prompt_template.yaml}
-      agent/tools/clock.py
+      agent/tools/{legal_search,web_search}.py
       legal_rag/ingestion_policy.py
     infrastructure/
       elasticsearch/{client,index}.py
       postgres/{checkpoint,connection}.py
-      providers/{codecraft,freellm_api,groq}.py
+      providers/{codecraft,freellm_api,freellm_search,groq}.py
       redis/client.py
     db/{base,session}.py
     db/models/user.py
@@ -78,7 +79,7 @@ The tracked dataset snapshot under `backend/app/docs/`, local root scrapers, cor
 | Schemas | Pydantic validates chat payloads and legal segments, including strict types, extra metadata and source-line bounds. The legal contract accepts text up to 6,000 characters. |
 | Repositories | The JSONL reader owns UTF-8 file access, lazy iteration and error translation. Validation errors carry the physical input line and preserve the Pydantic cause. |
 | AI engineering | Agent state, prompts, graph, nodes and tools reside together. The legal policy is a pure function of a validated segment. Its French-first classification sends records to collections and retains ordered review reasons. |
-| Infrastructure | PostgreSQL pool/checkpoints, connection probes, Elasticsearch client/index definitions, Redis and provider adapters. The existing Elasticsearch setup command creates an absent index and returns whether it created one. |
+| Infrastructure | PostgreSQL pool/checkpoints, connection probes, Elasticsearch client/index definitions, Redis and provider adapters. `freellm_search.py` calls FreeLLMAPI's search gateway, which selects among search engines configured there. The existing Elasticsearch setup command creates an absent index and returns whether it created one. |
 | Database persistence | `db/base.py` owns ORM metadata. `db/models/user.py` maps the users table. `db/session.py` constructs the SQLAlchemy engine and session factory on first use. LangGraph manages its own checkpoint tables. |
 | Core configuration | Environment-backed settings and shared configuration defaults. Offline data and Elasticsearch settings can be validated independently. Security and exception modules are existing empty files. |
 | Operational scripts | Dataset inspection, validation, audits, profiles and Elasticsearch administration. The tolerant inspector skips malformed rows with diagnostics. The validated reader stops at the first invalid row. |
@@ -107,6 +108,7 @@ The JSONL reader and policy can be called independently. There is currently no i
 - Checkpoint DSN precedence is `LANGGRAPH_DATABASE_URL`, then `DATABASE_URL`, then the individual `POSTGRES_*` fields. SQLAlchemy uses `DATABASE_URL`. Existing server validation also requires the separate PostgreSQL and Redis fields. Use a disposable database for tests that enter the real lifespan, which runs checkpoint setup.
 - The browser's session list is React state. A backend `conversation_id` is namespaced by Clerk user ID before becoming the graph's persisted `thread_id`. The sidebar resets on reload. Durable session listing remains outstanding.
 - Clerk development keys live in the ignored frontend environment file. Claim and link the keyless development application before configuring it in the Clerk Dashboard. Use separate production keys for deployment. `AUTH_ORIGIN` must be the fixed HTTPS frontend origin in production.
+- Web search reuses `FREELLMAPI_BASE_URL` and `FREELLMAPI_API_KEY`; Serper, Tavily and other engine credentials remain inside FreeLLMAPI. `WEB_SEARCH_TIMEOUT` controls only the backend-to-gateway request timeout.
 
 ## Tests and local verification
 
@@ -125,7 +127,7 @@ The first command exercises chat, model mocks, stream events, graph checkpoints 
 
 **The next implementation belongs in `backend/app/ai_engineering/legal_rag/normalization.py`.** That file is reserved in this guide only. When implementing it, take a validated segment as input, specify what the output preserves, and cover the transformation with synthetic French and Arabic examples under `backend/tests/`. Keep provenance available for later stages.
 
-Future retrieval algorithms, evaluation and reranking belong under AI engineering. A concrete index or vector-store client belongs in infrastructure. Give search data access a repository boundary when a real caller exists. A service can coordinate stages when a use case requires ordering them. Add an HTTP route or graph tool only when the capability is ready to expose. External legal research should have an explicit provider adapter and a separately testable tool. The current graph has no legal-search tool.
+Future retrieval algorithms, evaluation and reranking belong under AI engineering. A concrete index or vector-store client belongs in infrastructure. Give search data access a repository boundary when a real caller exists. A service can coordinate stages when a use case requires ordering them. Add an HTTP route or graph tool only when the capability is ready to expose. External web research uses an explicit FreeLLMAPI provider adapter and a separately tested tool. The graph currently exposes `search_legal_documents` and `web_search`.
 
 ## Decisions and extraction strategy
 
@@ -152,7 +154,7 @@ Paths in the table are relative to `backend/app/`. “Export” means the old mo
 | `services/codecraft/connection.py`, `services/groq/connection.py`, `services/freellm_api.py` | `infrastructure/providers/codecraft.py`, `groq.py`, `freellm_api.py`. Removed the two old empty package initializers. |
 | `schemas/agent.py`, `ai_engineering/agent/deps.py` | `ai_engineering/agent/state.py`, `api/dependencies.py`. State export retained. |
 | `ai_engineering/agent/checkpoint.py` | `infrastructure/postgres/checkpoint.py`. Export and initializer command retained. |
-| `ai_engineering/agent/tools/OpenaiTools.py` | `ai_engineering/agent/tools/clock.py` contains the surviving clock tool. |
+| `ai_engineering/agent/tools/OpenaiTools.py` | Removed. Tool dependencies are injected, and legal search lives in `ai_engineering/agent/tools/legal_search.py`. |
 | `db/models/User.py`, `db/base.py` | `db/models/user.py` imports the canonical `Base`. Session construction moved into `db/session.py`; `db.base` still supports its existing session and engine imports. |
 | `main.py` | Runtime composition stays here. Root HTTP handlers moved to new `api/system.py`. |
 | `ai_engineering/rag/ingest.py`, `ai_engineering/rag/search.py` | Removed the old PDF chunker/indexer, BGE-M3 encoder and PostgreSQL hybrid search. Removed `backend/tests/test_rag_ingest.py` and the graph's legal-search registration. |

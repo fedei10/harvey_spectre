@@ -26,12 +26,28 @@ export function useBackendChat() {
     conversation.current ??= crypto.randomUUID()
     const replyId = crypto.randomUUID()
     let receivedText = false
+    const upsertReply = (
+      update: (message: ChatMessage) => ChatMessage
+    ) =>
+      setMessages((previous) => {
+        const existing = previous.find((message) => message.id === replyId)
+        if (existing)
+          return previous.map((message) =>
+            message.id === replyId ? update(message) : message
+          )
+        return [
+          ...previous,
+          update({
+            id: replyId,
+            role: "assistant",
+            text: "",
+            state: "writing",
+            tools: [],
+          }),
+        ]
+      })
     const updateReply = (update: Partial<ChatMessage>) =>
-      setMessages((previous) =>
-        previous.map((message) =>
-          message.id === replyId ? { ...message, ...update } : message
-        )
-      )
+      upsertReply((message) => ({ ...message, ...update }))
     setError(undefined)
     setStatus("submitted")
     setMessages((previous) => [
@@ -64,27 +80,45 @@ export function useBackendChat() {
         if (controller.signal.aborted) break
         if (event.type === "start") conversation.current = event.conversation_id
         if (event.type === "error") throw new Error(event.message)
+        if (event.type === "tool_start") {
+          setStatus("streaming")
+          upsertReply((message) => ({
+            ...message,
+            tools: [
+              ...(message.tools ?? []).filter(
+                (activity) => activity.id !== event.call_id
+              ),
+              {
+                id: event.call_id,
+                name: event.name,
+                input: event.input,
+                state: "running",
+              },
+            ],
+          }))
+        }
+        if (event.type === "tool_result") {
+          upsertReply((message) => ({
+            ...message,
+            tools: (message.tools ?? []).map((activity) =>
+              activity.id === event.call_id
+                ? {
+                    ...activity,
+                    state: event.error ? "error" : "complete",
+                    output: event.output,
+                    error: event.error ?? undefined,
+                  }
+                : activity
+            ),
+          }))
+        }
         if (event.type === "delta") {
           setStatus("streaming")
-          const first = !receivedText
           receivedText = true
-          setMessages((previous) =>
-            first
-              ? [
-                  ...previous,
-                  {
-                    id: replyId,
-                    role: "assistant",
-                    text: event.text,
-                    state: "writing",
-                  },
-                ]
-              : previous.map((message) =>
-                  message.id === replyId
-                    ? { ...message, text: message.text + event.text }
-                    : message
-                )
-          )
+          upsertReply((message) => ({
+            ...message,
+            text: message.text + event.text,
+          }))
         }
       }
       if (controller.signal.aborted) updateReply({ state: "stopped" })

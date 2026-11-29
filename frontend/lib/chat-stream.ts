@@ -3,11 +3,34 @@ export type ChatMessage = {
   role: "user" | "assistant"
   text: string
   state?: "writing" | "complete" | "stopped" | "error"
+  tools?: ToolActivity[]
+}
+
+export type ToolActivity = {
+  id: string
+  name: string
+  input: unknown
+  state: "running" | "complete" | "error"
+  output?: unknown
+  error?: string
 }
 
 export type ChatEvent =
   | { type: "start"; conversation_id: string; message_id: string }
   | { type: "delta"; text: string }
+  | {
+      type: "tool_start"
+      call_id: string
+      name: string
+      input: unknown
+    }
+  | {
+      type: "tool_result"
+      call_id: string
+      name: string
+      output: unknown
+      error: string | null
+    }
   | { type: "error"; message: string }
   | { type: "done" }
 
@@ -18,6 +41,15 @@ function parseEvent(data: string): ChatEvent {
       typeof event.conversation_id === "string" &&
       typeof event.message_id === "string") ||
     (event?.type === "delta" && typeof event.text === "string") ||
+    (event?.type === "tool_start" &&
+      typeof event.call_id === "string" &&
+      typeof event.name === "string" &&
+      "input" in event) ||
+    (event?.type === "tool_result" &&
+      typeof event.call_id === "string" &&
+      typeof event.name === "string" &&
+      "output" in event &&
+      (event.error === null || typeof event.error === "string")) ||
     (event?.type === "error" && typeof event.message === "string") ||
     event?.type === "done"
   )

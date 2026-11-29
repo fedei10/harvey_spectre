@@ -26,6 +26,15 @@ test('preserves backend errors after a partial answer', async () => {
   const events = [{type:'delta',text:'Partial'}, {type:'error',message:'Backend unavailable'}, {type:'done'}]
   assert.deepEqual(await collect(stream(events.map(frame).join(''))),events)
 })
+test('preserves live tool lifecycle events and structured results', async () => {
+  const events = [
+    {type:'tool_start',call_id:'call-1',name:'web_search',input:{query:'Tunisia news'}},
+    {type:'tool_result',call_id:'call-1',name:'web_search',output:{status:'ok',results:[]},error:null},
+    {type:'delta',text:'Here is what I found.'},
+    {type:'done'},
+  ]
+  assert.deepEqual(await collect(stream(events.map(frame).join(''),3)),events)
+})
 test('reports truncated streams', async () => {
   await assert.rejects(collect(stream(frame({type:'delta',text:'Partial'}))),/connection ended/)
 })

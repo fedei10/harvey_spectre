@@ -37,7 +37,19 @@ class LifespanTests(unittest.IsolatedAsyncioTestCase):
             async with lifespan(application):
                 factory.assert_called_once_with(setup=True)
                 context.__aenter__.assert_awaited_once()
-                build.assert_called_once_with(saver)
+                build.assert_called_once()
+                args, kwargs = build.call_args
+                self.assertEqual(args, ())
+                self.assertIs(kwargs["checkpointer"], saver)
+                registered_tools = kwargs["tools"]
+                self.assertEqual(
+                    {tool.name for tool in registered_tools},
+                    {
+                        "search_legal_documents",
+                        "web_search",
+                    },
+                )
+                self.assertEqual(len(registered_tools), 2)
                 self.assertIs(application.state.graph, build.return_value)
             context.__aexit__.assert_awaited_once()
 
