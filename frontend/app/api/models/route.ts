@@ -1,9 +1,12 @@
+import { auth } from "@clerk/nextjs/server"
 export async function GET() {
+  const token = await (await auth()).getToken()
+  if (!token) return new Response("Login required.", { status: 401 })
   const backend = process.env.BACKEND_URL ?? "http://127.0.0.1:8000"
   try {
     const response = await fetch(`${backend.replace(/\/$/, "")}/v1/models`, {
       method: "GET",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       cache: "no-store",
     })
     if (!response.ok) {

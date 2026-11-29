@@ -1,4 +1,5 @@
-from fastapi import APIRouter, HTTPException , Request
+from app.api.auth import require_admin
+from fastapi import Depends, APIRouter, HTTPException , Request
 from openai import OpenAIError, APITimeoutError
 import groq
 from app.infrastructure.providers.groq import test_groq_connection
@@ -6,7 +7,7 @@ from app.infrastructure.providers.groq import test_groq_connection
 from app.infrastructure.providers.codecraft import get_models
 
 
-router = APIRouter(prefix="/health", tags=["Health"])
+router = APIRouter(prefix="/health", tags=["Health"], dependencies=[Depends(require_admin)])
 
 
 @router.get("/GROQ")

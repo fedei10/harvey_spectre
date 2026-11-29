@@ -58,22 +58,16 @@ INDEX_MAPPINGS = {
 
     "properties": {
 
-        "chunk_id": {
-            "type": "keyword"
-        },
+        # Identity
+        "chunk_id": {"type": "keyword"},
+        "document_id": {"type": "keyword"},
+        "parent_id": {"type": "keyword"},
+        "chunk_index": {"type": "integer"},
 
-        "document_id": {
-            "type": "keyword"
-        },
-
-        "parent_id": {
-            "type": "keyword"
-        },
-
+        # Content
         "title": {
             "type": "text",
             "analyzer": "legal_french",
-
             "fields": {
                 "phrase": {
                     "type": "text",
@@ -89,7 +83,6 @@ INDEX_MAPPINGS = {
         "content": {
             "type": "text",
             "analyzer": "legal_french",
-
             "fields": {
                 "phrase": {
                     "type": "text",
@@ -98,38 +91,66 @@ INDEX_MAPPINGS = {
             }
         },
 
-        "document_type": {
-            "type": "keyword"
+        "original_text": {
+            "type": "text",
+            "index": False
         },
 
-        "law_number": {
-            "type": "keyword"
+        "content_hash": {"type": "keyword"},
+
+        # Classification
+        "collection": {"type": "keyword"},
+        "corpus": {"type": "keyword"},
+        "kind": {"type": "keyword"},
+
+        # Legal metadata
+        "document_type": {"type": "keyword"},
+        "law_number": {"type": "keyword"},
+        "article_number": {"type": "keyword"},
+
+        "issuer": {
+            "type": "text",
+            "analyzer": "legal_french",
+            "fields": {
+                "raw": {
+                    "type": "keyword",
+                    "ignore_above": 1024
+                }
+            }
         },
 
-        "article_number": {
-            "type": "keyword"
+        "section": {
+            "type": "text",
+            "analyzer": "legal_french"
         },
 
-        "language": {
-            "type": "keyword"
+        "tracking_id": {"type": "keyword"},
+
+        "enacting_formula": {
+            "type": "text",
+            "index": False
         },
 
+        "claim_number": {"type": "keyword"},
+        "governorate": {"type": "keyword"},
+
+        # Language
+        "language": {"type": "keyword"},
+        "source_language": {"type": "keyword"},
+
+        # Publication
         "publication_date": {
             "type": "date",
             "format": "strict_date"
         },
 
-        "jort_number": {
-            "type": "keyword"
-        },
+        "publication_year": {"type": "integer"},
+        "jort_number": {"type": "keyword"},
 
-        "page_number": {
-            "type": "integer"
-        },
-
-        "chunk_index": {
-            "type": "integer"
-        },
+        # Provenance
+        "page_number": {"type": "integer"},
+        "page_range": {"type": "integer"},
+        "source_path": {"type": "keyword"},
 
         "source_url": {
             "type": "keyword",
@@ -137,8 +158,19 @@ INDEX_MAPPINGS = {
             "doc_values": False
         },
 
-        "content_hash": {
-            "type": "keyword"
+        "source_line_ranges": {
+            "type": "object",
+            "enabled": False
+        },
+
+        # Quality metadata
+        "review_flags": {"type": "keyword"},
+        "ingestion_reasons": {"type": "keyword"},
+
+        # Additional metadata
+        "source_metadata": {
+            "type": "object",
+            "enabled": False
         }
     }
 }

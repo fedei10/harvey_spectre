@@ -62,3 +62,11 @@ npm run typecheck
 npm run lint
 npm run build
 ```
+
+### Accounts and roles
+
+Open `/signup` to register or `/login` to sign in with Clerk. Every signed-in account has chat access. To promote an account, set its **public metadata** in the Clerk Dashboard to include `{"role":"admin"}`. Remove that property to revoke administrative access. The admin page is at `/admin`. FastAPI requires a Clerk session bearer token for chat and models, and an admin for diagnostics. It validates identity through the fixed frontend origin configured by `AUTH_ORIGIN`. Use the HTTPS application origin in production. Checkpoint IDs are scoped to the signed-in account.
+
+The Clerk development application is keyless until claimed. Run `npx -y clerk@latest open` from this directory to claim it, then `npx -y clerk@latest link` to associate the CLI project. Configure production keys separately before deployment.
+
+Development uses Clerk development keys. For deployment, configure the publishable key and server-only secret from the same production Clerk instance.

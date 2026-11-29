@@ -8,11 +8,17 @@ from groq import Groq
 from pydantic import SecretStr
 
 from app.core.config import settings
+from app.api.auth import current_user
 from app.main import app
 
 
 class GroqConnectionTests(unittest.TestCase):
     def setUp(self):
+        async def authenticated():
+            return {"id": "test-user", "role": "admin"}
+        app.dependency_overrides[current_user] = authenticated
+        self.addCleanup(app.dependency_overrides.pop, current_user)
+
         self.client = TestClient(app)
         self.addCleanup(self.client.close)
         self.enterContext(patch("app.api.system.test_postgres_connection", return_value="OK"))

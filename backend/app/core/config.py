@@ -4,6 +4,7 @@ from app.core.data_config import BASE_DIR, DatasetSettings, ElasticsearchSetting
 
 
 class Settings(DatasetSettings, ElasticsearchSettings):
+    AUTH_ORIGIN: str = "http://localhost:3000"
     APP_NAME: str = "My FastAPI Application"
     APP_VERSION: str = "1.0.0"
     OPENAI_API_KEY: SecretStr | None = None

@@ -4,6 +4,7 @@
 - Use snake_case module names. Put HTTP handlers and FastAPI dependencies in `api/`, use cases in `services/`, domain types in `models/`, Pydantic contracts in `schemas/`, and SQLAlchemy entities in `db/models/`.
 - Keep JSONL access in `repositories/`, pure legal-processing rules in `ai_engineering/legal_rag/`, and drivers and provider clients in `infrastructure/`. Let FastAPI lifespan own shared runtime clients. Offline commands must work without web-service credentials.
 - Preserve both Next.js proxies, FastAPI request/response shapes, SSE events, tool names in use, and LangGraph checkpoint keys. Use the canonical imports in the guide for new code.
+- Use Clerk for authentication. Keep `/login`, `/signup`, `/sign-in`, and `/sign-up` public. Require a Clerk session for chat and model routes. Treat `publicMetadata.role === "admin"` as administrator access and scope checkpoint thread IDs by Clerk user ID.
 - The owner is implementing the new RAG pipeline manually. Implement individual stages only when explicitly requested. Keep the removed PostgreSQL retriever out of the graph. Preserve datasets, segmentation scripts and unrelated working-tree edits.
 - Use isolated providers, temporary JSONL files and in-memory checkpoints in automated tests. The opt-in PostgreSQL test writes checkpoints and requires a dedicated test database. Keep secrets out of code, logs and documentation.
 - Follow `frontend/AGENTS.md` before editing frontend code.

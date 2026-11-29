@@ -12,6 +12,7 @@ from pydantic import SecretStr
 
 from app.ai_engineering.agent.graph import build_graph
 from app.core.config import settings
+from app.api.auth import current_user
 from app.main import app
 from app.services.chat import stream_chat
 
@@ -22,6 +23,13 @@ def events(body):
 
 
 class StreamingTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        async def authenticated():
+            return {"id": "test-user", "role": "admin"}
+        app.dependency_overrides[current_user] = authenticated
+        self.addCleanup(app.dependency_overrides.pop, current_user)
+
+
     async def test_streams_individual_chunks_and_saves_history(self):
         graph = build_graph(InMemorySaver())
         text = 'Hello\n"world" 🌍'

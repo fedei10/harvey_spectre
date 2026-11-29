@@ -1,3 +1,4 @@
+import { auth } from "@clerk/nextjs/server"
 import { z } from "zod"
 
 export const maxDuration = 120
@@ -9,6 +10,8 @@ const requestSchema = z.object({
 })
 
 export async function POST(req: Request) {
+  const token = await (await auth()).getToken()
+  if (!token) return new Response("Login required.", { status: 401 })
   const parsed = requestSchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) {
     return new Response("Invalid chat request.", { status: 400 })
@@ -19,7 +22,7 @@ export async function POST(req: Request) {
       `${backend.replace(/\/$/, "")}/v1/chat/stream`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify(parsed.data),
         signal: req.signal,
         cache: "no-store",

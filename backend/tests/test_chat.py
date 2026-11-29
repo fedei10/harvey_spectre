@@ -10,11 +10,18 @@ from pydantic import SecretStr
 
 from app.ai_engineering.agent.graph import build_graph
 from app.core.config import settings
+from app.api.auth import current_user
 from app.main import app
+from app.services.chat import run_chat
 
 
 class ChatTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
+        async def authenticated():
+            return {"id": "test-user", "role": "admin"}
+        app.dependency_overrides[current_user] = authenticated
+        self.addCleanup(app.dependency_overrides.pop, current_user)
+
         app.state.graph = build_graph(InMemorySaver())
         self.client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
         self.model_patch = patch("app.ai_engineering.agent.nodes.llm.ChatOpenAI")
@@ -119,6 +126,23 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
             [m.content for m in messages[1:]],
             ["Remember orange", "Remembered.", "What word?"],
         )
+
+    async def test_same_conversation_id_is_isolated_by_user(self):
+        self.bound.ainvoke.return_value = AIMessage(content="Isolated.")
+        await run_chat(
+            app.state.graph,
+            "First user",
+            "shared-id",
+            user_id="user-one",
+        )
+        await run_chat(
+            app.state.graph,
+            "Second user",
+            "shared-id",
+            user_id="user-two",
+        )
+        messages = self.bound.ainvoke.call_args.args[0]
+        self.assertEqual([message.content for message in messages[1:]], ["Second user"])
 
     async def test_health_checks_provider_and_reports_errors(self):
         with patch("app.api.v1.health.get_models", return_value=[{"id": "test-model"}]) as models:

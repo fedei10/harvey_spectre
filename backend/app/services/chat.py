@@ -10,18 +10,28 @@ from app.services.chat_errors import chat_error
 logger = logging.getLogger(__name__)
 
 
-def _config(conversation_id: str) -> dict:
-    return {"configurable": {"thread_id": conversation_id}}
+def _config(conversation_id: str, user_id: str | None) -> dict:
+    thread = (
+        json.dumps([user_id, conversation_id])
+        if user_id is not None
+        else conversation_id
+    )
+    return {"configurable": {"thread_id": thread}}
 
 
 async def run_chat(
-    graph, message: str, conversation_id: str | None, model: str | None = None
+    graph,
+    message: str,
+    conversation_id: str | None,
+    model: str | None = None,
+    *,
+    user_id: str | None = None,
 ) -> tuple[str, str]:
     conversation_id = conversation_id or str(uuid4())
 
     result = await graph.ainvoke(
         {"messages": [HumanMessage(content=message)], "model": model},
-        _config(conversation_id),
+        _config(conversation_id, user_id),
     )
     response = result["messages"][-1].text
     if not response.strip():
@@ -35,7 +45,12 @@ def _event(payload: dict) -> str:
 
 
 async def stream_chat(
-    graph, message: str, conversation_id: str | None, model: str | None = None
+    graph,
+    message: str,
+    conversation_id: str | None,
+    model: str | None = None,
+    *,
+    user_id: str | None = None,
 ) -> AsyncIterator[str]:
     conversation_id = conversation_id or str(uuid4())
     yield _event({"type": "start", "message_id": str(uuid4()),
@@ -44,7 +59,7 @@ async def stream_chat(
     try:
         async for chunk, meta in graph.astream(
             {"messages": [HumanMessage(content=message)], "model": model},
-            _config(conversation_id),
+            _config(conversation_id, user_id),
             stream_mode="messages",
         ):
             if isinstance(chunk, AIMessageChunk) and meta.get("langgraph_node") == "llm":

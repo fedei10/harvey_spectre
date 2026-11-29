@@ -1,13 +1,14 @@
 # Harvey Spectre architecture
 
-Harvey Spectre is a Next.js frontend and a FastAPI modular monolith. The API, conversation service and LangGraph agent share a process. Offline commands import the same legal contracts as the backend. Their invocation is independent of the web server. The previous PostgreSQL legal retriever and indexer have been retired. The agent currently has one tool, `get_current_time`.
+Harvey Spectre is a Next.js frontend and a FastAPI modular monolith. Clerk authenticates users in Next.js and forwards a session token to FastAPI. The API, conversation service and LangGraph agent share a process. Offline commands import the same legal contracts as the backend. Their invocation is independent of the web server. The previous PostgreSQL legal retriever and indexer have been retired. The agent currently has one tool, `get_current_time`.
 
 ## Current deployment
 
 ```mermaid
 flowchart LR
-    B[Browser] --> N[Next.js server]
-    N -->|HTTP JSON and SSE| F[FastAPI]
+    B[Browser] --> C[Clerk]
+    C --> N[Next.js server]
+    N -->|HTTP JSON, SSE and Clerk token| F[FastAPI]
     F -->|in process| G[Conversation service and LangGraph]
     G -->|OpenAI-compatible HTTP| L[FreeLLM provider]
     G -->|thread checkpoints| P[(PostgreSQL)]
@@ -20,7 +21,7 @@ flowchart LR
 
 Compose defines Elasticsearch on loopback with a named data volume. The repository supplies a Next.js start command and a FastAPI entry point. The backend Dockerfile is empty. PostgreSQL, Redis and the model endpoint are configured externally. The Neon sample function and the AgentQL/Playwright scaffold do not participate in chat.
 
-The browser uses `/api/chat` and `/api/models`. The Next.js server uses `BACKEND_URL` to reach `POST /v1/chat/stream` and `GET /v1/models`. FastAPI also supports `POST /v1/chat` for a JSON reply. The streaming route emits `start`, `delta`, optional `error`, and `done` frames. The proxy forwards bytes and cancellation. Existing root and health endpoints retain their paths.
+The browser uses `/api/chat` and `/api/models`. `proxy.ts` makes Clerk session data available to Next.js. Pages and route handlers enforce access where protected data is used, while `/login`, `/signup`, `/sign-in`, and `/sign-up` remain public. The Next.js routes obtain a session token and use `BACKEND_URL` to reach `POST /v1/chat/stream` and `GET /v1/models`. FastAPI validates that token through the fixed `AUTH_ORIGIN`. FastAPI also supports `POST /v1/chat` for a JSON reply. The streaming route emits `start`, `delta`, optional `error`, and `done` frames. The proxy forwards bytes and cancellation. Existing root and health endpoints retain their paths.
 
 ## Directory structure
 
@@ -71,6 +72,7 @@ The tracked dataset snapshot under `backend/app/docs/`, local root scrapers, cor
 | Layer | Responsibility |
 |---|---|
 | API | Validate HTTP input through schemas, resolve the graph from the request and translate results to HTTP responses. Root and combined connectivity probes live in `api/system.py`. |
+| Authentication | Clerk owns signup, login and sessions. Any signed-in account has user access. `publicMetadata.role` grants admin access only when its value is `admin`. FastAPI diagnostics require admin access. Conversation checkpoint IDs include the Clerk user ID. |
 | Application services | `run_chat` and `stream_chat` take a graph, invoke it and manage conversation IDs and events. The caller can supply an in-memory graph. |
 | Domain models | The collection enum and frozen ingestion decision have one canonical definition. Their behavior requires no storage or provider client. |
 | Schemas | Pydantic validates chat payloads and legal segments, including strict types, extra metadata and source-line bounds. The legal contract accepts text up to 6,000 characters. |
@@ -103,7 +105,8 @@ The JSONL reader and policy can be called independently. There is currently no i
 - Dataset commands read `DatasetSettings`. Set `LEGAL_DATASET_PATH` to override the checkout-relative default `dataset2/segments_fr_clean.jsonl`. The generic inspector takes its input and output explicitly. The profiler writes `full_corpus_profile.json` in its working directory.
 - Elasticsearch code uses `ElasticsearchSettings` for `ELASTICSEARCH_URL`, `ELASTICSEARCH_REQUEST_TIMEOUT` and `ELASTICSEARCH_INDEX`. Index creation stays an explicit operational command. The mapping and analyzer definitions are in `infrastructure/elasticsearch/index.py`.
 - Checkpoint DSN precedence is `LANGGRAPH_DATABASE_URL`, then `DATABASE_URL`, then the individual `POSTGRES_*` fields. SQLAlchemy uses `DATABASE_URL`. Existing server validation also requires the separate PostgreSQL and Redis fields. Use a disposable database for tests that enter the real lifespan, which runs checkpoint setup.
-- The browser's session list is React state. A backend `conversation_id` is the graph's persisted `thread_id`. The sidebar resets on reload. API authentication, ownership checks and durable session listing are outstanding capabilities.
+- The browser's session list is React state. A backend `conversation_id` is namespaced by Clerk user ID before becoming the graph's persisted `thread_id`. The sidebar resets on reload. Durable session listing remains outstanding.
+- Clerk development keys live in the ignored frontend environment file. Claim and link the keyless development application before configuring it in the Clerk Dashboard. Use separate production keys for deployment. `AUTH_ORIGIN` must be the fixed HTTPS frontend origin in production.
 
 ## Tests and local verification
 
