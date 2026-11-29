@@ -1,0 +1,821 @@
+{
+  "total_records": 1375679,
+  "invalid_records": 0,
+  "corpora": {
+    "annonces-legales": 614261,
+    "journal-officiel": 761418
+  },
+  "kinds": {
+    "announcement": 614261,
+    "act_signature": 55777,
+    "article": 420622,
+    "act": 181845,
+    "act_context": 103174
+  },
+  "text_languages": {
+    "fr": 1375679
+  },
+  "review_flags": {
+    "missing_tracking_id": 7793,
+    "repeated_tracking_id": 164,
+    "uncertain_body_start": 4655,
+    "suspected_sommaire_entry": 19859,
+    "missing_act_title": 107712,
+    "fuzzy_contents_heading": 381
+  },
+  "field_counts": {
+    "id": 1375679,
+    "parent_id": 1375679,
+    "kind": 1375679,
+    "part": 1375679,
+    "corpus": 1375679,
+    "lang": 1375679,
+    "year": 1375679,
+    "issue": 1375679,
+    "text_lang": 1375679,
+    "source_path": 1375679,
+    "page_range": 1375679,
+    "source_line_ranges": 1375679,
+    "review_flags": 1375679,
+    "section": 614261,
+    "text": 1375679,
+    "tracking_id": 606468,
+    "title": 761418,
+    "issuer": 761418,
+    "instrument_type": 761418,
+    "instrument_number": 761418,
+    "article_label": 420622,
+    "enacting_formula": 103174
+  },
+  "field_types": {
+    "id": [
+      "str"
+    ],
+    "parent_id": [
+      "str"
+    ],
+    "kind": [
+      "str"
+    ],
+    "part": [
+      "int"
+    ],
+    "corpus": [
+      "str"
+    ],
+    "lang": [
+      "str"
+    ],
+    "year": [
+      "int"
+    ],
+    "issue": [
+      "str"
+    ],
+    "text_lang": [
+      "str"
+    ],
+    "source_path": [
+      "str"
+    ],
+    "page_range": [
+      "list"
+    ],
+    "source_line_ranges": [
+      "list"
+    ],
+    "review_flags": [
+      "list"
+    ],
+    "section": [
+      "NoneType",
+      "str"
+    ],
+    "text": [
+      "str"
+    ],
+    "tracking_id": [
+      "str"
+    ],
+    "title": [
+      "NoneType",
+      "str"
+    ],
+    "issuer": [
+      "NoneType",
+      "str"
+    ],
+    "instrument_type": [
+      "NoneType",
+      "str"
+    ],
+    "instrument_number": [
+      "NoneType",
+      "str"
+    ],
+    "article_label": [
+      "str"
+    ],
+    "enacting_formula": [
+      "NoneType",
+      "str"
+    ]
+  },
+  "fields_by_corpus": {
+    "annonces-legales": {
+      "id": 614261,
+      "parent_id": 614261,
+      "kind": 614261,
+      "part": 614261,
+      "corpus": 614261,
+      "lang": 614261,
+      "year": 614261,
+      "issue": 614261,
+      "text_lang": 614261,
+      "source_path": 614261,
+      "page_range": 614261,
+      "source_line_ranges": 614261,
+      "review_flags": 614261,
+      "section": 614261,
+      "text": 614261,
+      "tracking_id": 606468
+    },
+    "journal-officiel": {
+      "id": 761418,
+      "parent_id": 761418,
+      "kind": 761418,
+      "part": 761418,
+      "corpus": 761418,
+      "lang": 761418,
+      "year": 761418,
+      "issue": 761418,
+      "text_lang": 761418,
+      "source_path": 761418,
+      "page_range": 761418,
+      "source_line_ranges": 761418,
+      "review_flags": 761418,
+      "title": 761418,
+      "issuer": 761418,
+      "instrument_type": 761418,
+      "instrument_number": 761418,
+      "text": 761418,
+      "article_label": 420622,
+      "enacting_formula": 103174
+    }
+  },
+  "samples": {
+    "annonces-legales/announcement": {
+      "id": "annonces-legales/ar/2006/008:L6301:announcement:L6301:1",
+      "parent_id": "annonces-legales/ar/2006/008:L6301",
+      "kind": "announcement",
+      "part": 1,
+      "corpus": "annonces-legales",
+      "lang": "ar",
+      "year": 2006,
+      "issue": "008",
+      "text_lang": "fr",
+      "source_path": "annonces-legales/ar/2006/008.md",
+      "page_range": [
+        57,
+        57
+      ],
+      "source_line_ranges": [
+        {
+          "page": 57,
+          "start_line": 6301,
+          "end_line": 6301
+        }
+      ],
+      "review_flags": [
+        "missing_tracking_id"
+      ],
+      "section": "إجراءات إداریة",
+      "text": "**Top section (header and title)**"
+    },
+    "journal-officiel/act_signature": {
+      "id": "journal-officiel/ar/2006/006:L2054:act_signature:L2295:3",
+      "parent_id": "journal-officiel/ar/2006/006:L2054",
+      "kind": "act_signature",
+      "part": 3,
+      "corpus": "journal-officiel",
+      "lang": "ar",
+      "year": 2006,
+      "issue": "006",
+      "text_lang": "fr",
+      "source_path": "journal-officiel/ar/2006/006.md",
+      "page_range": [
+        38,
+        40
+      ],
+      "source_line_ranges": [
+        {
+          "page": 38,
+          "start_line": 2465,
+          "end_line": 2470
+        },
+        {
+          "page": 38,
+          "start_line": 2472,
+          "end_line": 2472
+        },
+        {
+          "page": 38,
+          "start_line": 2474,
+          "end_line": 2475
+        },
+        {
+          "page": 38,
+          "start_line": 2477,
+          "end_line": 2479
+        },
+        {
+          "page": 38,
+          "start_line": 2481,
+          "end_line": 2481
+        },
+        {
+          "page": 38,
+          "start_line": 2483,
+          "end_line": 2483
+        },
+        {
+          "page": 38,
+          "start_line": 2486,
+          "end_line": 2486
+        },
+        {
+          "page": 39,
+          "start_line": 2491,
+          "end_line": 2491
+        },
+        {
+          "page": 39,
+          "start_line": 2493,
+          "end_line": 2495
+        },
+        {
+          "page": 39,
+          "start_line": 2497,
+          "end_line": 2497
+        },
+        {
+          "page": 39,
+          "start_line": 2499,
+          "end_line": 2499
+        },
+        {
+          "page": 39,
+          "start_line": 2501,
+          "end_line": 2501
+        },
+        {
+          "page": 39,
+          "start_line": 2503,
+          "end_line": 2503
+        },
+        {
+          "page": 39,
+          "start_line": 2507,
+          "end_line": 2507
+        },
+        {
+          "page": 39,
+          "start_line": 2509,
+          "end_line": 2511
+        },
+        {
+          "page": 39,
+          "start_line": 2513,
+          "end_line": 2514
+        },
+        {
+          "page": 39,
+          "start_line": 2516,
+          "end_line": 2523
+        },
+        {
+          "page": 39,
+          "start_line": 2525,
+          "end_line": 2525
+        },
+        {
+          "page": 39,
+          "start_line": 2527,
+          "end_line": 2527
+        },
+        {
+          "page": 39,
+          "start_line": 2529,
+          "end_line": 2530
+        },
+        {
+          "page": 39,
+          "start_line": 2532,
+          "end_line": 2532
+        },
+        {
+          "page": 40,
+          "start_line": 2538,
+          "end_line": 2538
+        },
+        {
+          "page": 40,
+          "start_line": 2540,
+          "end_line": 2540
+        },
+        {
+          "page": 40,
+          "start_line": 2542,
+          "end_line": 2543
+        },
+        {
+          "page": 40,
+          "start_line": 2545,
+          "end_line": 2545
+        },
+        {
+          "page": 40,
+          "start_line": 2547,
+          "end_line": 2561
+        }
+      ],
+      "review_flags": [],
+      "title": "قرار من وزير الشؤون الاجتماعية والتضامن والتونسيين بالخارج مؤرخ في 17 جانفي 2006 يتعلق بالمصادقة على الملحق التعديلي عدد 8 للاتفاقية المشتركة القطاعية لمؤسسات الصحافة المكتوبة.",
+      "issuer": "وزارة الشؤون الاجتماعية",
+      "instrument_type": "قرار",
+      "instrument_number": null,
+      "text": "| 936.813 | 930.475 | 924.137 | 917.798 | 911.460 | 905.122 | 898.784 | 892.446 | 886.107 | 879.769 | 873.431 | 867.093 | 860.755 | 854.417 | 848.078 | 842.185 | 836.292 |\n\n| 951.375 | 944.901 | 938.426 | 931.951 | 925.477 | 919.002 | 912.528 | 906.053 | 899.579 | 893.104 | 886.630 | 880.155 | 873.681 | 867.206 | 860.731 | 854.318 | 848.078 |\n\n| 968.796 | 962.159 | 955.521 | 948.883 | 942.246 | 935.608 | 928.970 | 922.333 | 915.695 | 909.057 | 902.420 | 895.782 | 889.144 | 882.507 | 875.869 | 869.800 | 863.732 |\n\n| 967.134 | 960.512 | 953.890 | 947.268 | 940.646 | 934.024 | 927.401 | 920.779 | 914.157 | 907.535 | 900.913 | 894.291 | 887.669 | 881.047 | 874.425 | 867.838 | 861.251 |\n\n| 980.982 | 974.231 | 967.479 | 960.727 | 953.975 | 947.223 | 940.472 | 933.720 | 926.968 | 920.216 | 913.464 | 906.713 | 899.961 | 893.209 | 886.457 | 880.295 | 874.133 |\n\n| 993.885 | 987.012 | 980.140 | 973.267 | 966.395 | 959.522 | 952.649 | 945.777 | 938.904 | 932.032 | 925.159 | 918.286 | 911.414 | 904.541 | 897.668 | 891.407 | 885.145 |\n\n**Bottom image**\n\nالاتفاقية المشتركة المنشورة بالرائد الرسمي الصناعات الغذائية (continuation of table)\n\n| الصنف | مدة التقاعد بالسنوات | الدرجة | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |\n\n|---|---|---|---|---|---|---|---|---|---|---|\n\n| | | | 11 | 21 | 31 | 42 | 51 | 61 | 71 | 81 |\n\n*(Remaining cell values of the bottom table, columns 11–83, appear as the same numeric strips continuing from the top image, e.g. 425.433 / 430.113 / 436.... / 603.630 / 616.630 / 632.... / 782.... / 808.039 / 812.510, with the footnote below.)*\n\nملاحظة: تضمن الأجور الجدول المضمن هذه المنحة... حسب الأمر عدد 501 لسنة 1982 المؤرخ في 16 مارس 1982 ... حسب الأمر عدد 437 لسنة 1981 المؤرخ في 7 أفريل 1981 والمرفق فيها بالأمر المحدثة بالأمر الموقتة التكميلية المنحة الموقتة الموقتة والمحددة لها (note partially legible)\n\nصفحة 254 عدد 6\n\n**Top image (rotated)**\n\n**Header (right side):** جدول الأجور (الساعوي)\n\n**Subheader:** بقاع العمل به بداية من 1 ماي 2007\n\n**Marginal label:** 5 عدد\n\n**Left margin text:** عدد 437 لسنة 1981 والمؤرخ في 7 أفريل 1981 بإمضاء الأمر\n\n**Table column headers (grade numbers, right to left):** 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15, 14, 13, 12\n\n**Table row labels (sub-header, bottom of the grade block):** 1 (per grade column, one value per column)\n\n**Numeric body:** The grid contains about 80 rows of decimal values (for example, 5.878, 5.896, 5.857 in the first column; 2.917, 2.904, 2.891 in the last column). Each cell is printed rotated, and the grid is too dense to transcribe reliably cell by cell, so it is omitted here.\n\n**Bottom image (rotated)**\n\n**Page header (right side):** الإتفاقية المشتركة القطاعية الصناعة المكتبية / المهنية... (Sector)\n\n**Column labels (rotated, right to left):** الدرجة / الصنف / مدة البقاء بالدرجة (بالسنة)\n\n**Group headers (vertical labels):**\n\n- التنفيذ\n\n- التسيير (Supervision / Management)\n\n- التسيير الساحي / التسيير المتوسط\n\n- الإطارات\n\n- الإطارات المتوسطة\n\n- الإطارات العليا\n\n- الإطارات السامية\n\n**Grade numbers (bottom row, right to left):** 1, 2, 3, 4, 5, 6, 7, 8 (group numbers); 11, 12, 13, 21, 22, 23, 31, 32, 33, 41, 42, 43, 51, 52, 53, 61, 62, 63, 71, 72, 73, 81, 82, 83 (grade codes)\n\n**Numeric body:** Same as top image; about 80 rows of decimal values, omitted for the same reason.\n\n**Notes (ملاحظة):** تضمن الأجور المضبوطة بهذا الجدول المنحة الموقتة المحدثة بالأمر عدد 437 لسنة 1981 والمؤرخ في 16 مارس 1982 عدد 501 لسنة 1982 .\n\n**Footer:**\n\n**Top half**\n\n**عدد 6**\n\n**جدول الأجور (الشهري)**\n\n**بقع العمل بداية من 1 ماي 2007**\n\n**الموفق في 7 أفريل 1981 والمرسوم فيها بالأمر عدد 437 لسنة 1981**\n\n| 28 | 27 | 26 | 25 | 24 | 23 | 22 | 21 | 20 | 19 | 18 | 17 | 16 | 15 | 14 | 13 | 12 |\n\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n\n| 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |\n\n| 505.548 | 503.295 | 501.042 | 498.789 | 496.536 | 494.283 | 492.030 | 489.777 | 487.524 | 485.271 | 483.018 | 480.765 | 478.512 | 476.259 | 474.006 | 471.926 | 469.672 |\n\n| 516.918 | 514.559 | 512.199 | 509.840 | 507.480 | 505.121 | 502.761 | 500.402 | 498.042 | 495.683 | 493.323 | 490.964 | 488.604 | 486.245 | 483.885 | 478.686 | 476.259 |\n\n| 529.884 | 527.403 | 524.923 | 522.442 | 519.961 | 517.480 | 514.999 | 512.518 | 510.037 | 507.556 | 505.075 | 502.595 | 500.114 | 497.633 | 495.152 | 492.205 | 489.432 |\n\n| 541.255 | 538.667 | 536.080 | 533.493 | 530.905 | 528.318 | 525.731 | 523.143 | 520.556 | 517.969 | 515.381 | 512.794 | 510.206 | 507.619 | 505.032 | 501.912 | 498.792 |\n\n| 555.019 | 552.303 | 549.586 | 546.870 | 544.154 | 541.438 | 538.721 | 536.005 | 533.289 | 530.573 | 527.856 | 525.140 | 522.424 | 519.708 | 516.992 | 511.445 | 507.978 |\n\n| 717.835 | 713.734 | 709.634 | 705.533 | 701.433 | 697.333 | 693.232 | 689.132 | 685.031 | 680.931 | 676.831 | 672.730 | 668.630 | 664.529 | 660.429 | 657.136 | 651.763 |\n\n| 729.205 | 724.998 | 720.791 | 716.584 | 712.378 | 708.171 | 703.964 | 699.757 | 695.550 | 691.343 | 687.136 | 682.929 | 678.723 | 674.516 | 670.309 | 666.669 | 663.029 |\n\n| 740.575 | 736.262 | 731.949 | 727.635 | 723.322 | 719.009 | 714.695 | 710.382 | 706.069 | 701.755 | 697.442 | 693.129 | 688.815 | 684.502 | 680.189 | 676.202 | 672.389 |\n\n| 772.891 | 768.275 | 763.659 | 759.044 | 754.428 | 749.812 | 745.196 | 740.580 | 735.964 | 731.348 | 726.732 | 722.116 | 717.500 | 712.884 | 708.268 | 703.935 | 699.602 |\n\n| 744.166 | 739.819 | 735.472 | 731.125 | 726.778 | 722.431 | 718.084 | 713.737 | 709.390 | 705.043 | 700.696 | 696.349 | 692.003 | 687.656 | 683.309 | 679.669 | 676.029 |\n\n| 759.925 | 755.431 | 750.936 | 746.441 | 741.947 | 737.452 | 732.958 | 728.463 | 723.969 | 719.474 | 714.980 | 710.485 | 705.991 | 701.496 | 697.002 | 693.015 | 686.429 |\n\n| 773.689 | 769.066 | 764.442 | 759.819 | 755.196 | 750.572 | 745.949 | 741.325 | 736.702 | 732.079 | 727.455 | 722.832 | 718.208 | 713.585 | 708.961 | 705.322 | 701.508 |"
+    },
+    "journal-officiel/article": {
+      "id": "journal-officiel/ar/2006/007:L7524:article:L7602:5",
+      "parent_id": "journal-officiel/ar/2006/007:L7524",
+      "kind": "article",
+      "part": 5,
+      "corpus": "journal-officiel",
+      "lang": "ar",
+      "year": 2006,
+      "issue": "007",
+      "text_lang": "fr",
+      "source_path": "journal-officiel/ar/2006/007.md",
+      "page_range": [
+        165,
+        167
+      ],
+      "source_line_ranges": [
+        {
+          "page": 165,
+          "start_line": 8189,
+          "end_line": 8204
+        },
+        {
+          "page": 165,
+          "start_line": 8206,
+          "end_line": 8206
+        },
+        {
+          "page": 165,
+          "start_line": 8208,
+          "end_line": 8208
+        },
+        {
+          "page": 165,
+          "start_line": 8210,
+          "end_line": 8210
+        },
+        {
+          "page": 165,
+          "start_line": 8212,
+          "end_line": 8224
+        },
+        {
+          "page": 165,
+          "start_line": 8226,
+          "end_line": 8226
+        },
+        {
+          "page": 165,
+          "start_line": 8228,
+          "end_line": 8228
+        },
+        {
+          "page": 165,
+          "start_line": 8230,
+          "end_line": 8230
+        },
+        {
+          "page": 166,
+          "start_line": 8237,
+          "end_line": 8237
+        },
+        {
+          "page": 166,
+          "start_line": 8239,
+          "end_line": 8239
+        },
+        {
+          "page": 166,
+          "start_line": 8241,
+          "end_line": 8243
+        },
+        {
+          "page": 166,
+          "start_line": 8245,
+          "end_line": 8245
+        },
+        {
+          "page": 166,
+          "start_line": 8247,
+          "end_line": 8249
+        },
+        {
+          "page": 166,
+          "start_line": 8251,
+          "end_line": 8254
+        },
+        {
+          "page": 166,
+          "start_line": 8256,
+          "end_line": 8256
+        },
+        {
+          "page": 166,
+          "start_line": 8258,
+          "end_line": 8259
+        },
+        {
+          "page": 166,
+          "start_line": 8261,
+          "end_line": 8261
+        },
+        {
+          "page": 167,
+          "start_line": 8266,
+          "end_line": 8266
+        },
+        {
+          "page": 167,
+          "start_line": 8268,
+          "end_line": 8268
+        },
+        {
+          "page": 167,
+          "start_line": 8270,
+          "end_line": 8270
+        },
+        {
+          "page": 167,
+          "start_line": 8272,
+          "end_line": 8272
+        },
+        {
+          "page": 167,
+          "start_line": 8274,
+          "end_line": 8274
+        },
+        {
+          "page": 167,
+          "start_line": 8276,
+          "end_line": 8282
+        }
+      ],
+      "review_flags": [],
+      "title": "قرار من وزير الشؤون الاجتماعية والتضامن والتونسيين بالخارج مؤرخ في 17 جانفي 2006 يتعلق بالمصادقة على الملحق التعديلي عدد 8 للاتفاقية المشتركة القطاعية للملاحات بالبلاد التونسية.",
+      "issuer": "وزارة الشؤون الاجتماعية",
+      "instrument_type": "قرار",
+      "instrument_number": null,
+      "article_label": "الأول",
+      "text": "| الرقم | | | | | | | | الرقم |\n\n|---|---|---|---|---|---|---|---|---|\n\n| 24 | 1.235 | 321.204 | 340.184 | 1.308 | 1.761 | 366.184 | 388.616 | 1.869 | 45 |\n\n| 23 | 1.228 | 319.384 | 337.844 | 1.299 | 1.748 | 363.480 | 385.528 | 1.854 | 43 |\n\n| 22 | 1.221 | 317.564 | 335.504 | 1.290 | 1.735 | 360.776 | 382.408 | 1.839 | 41 |\n\n| 21 | 1.214 | 315.744 | 333.164 | 1.281 | 1.722 | 358.072 | 379.288 | 1.824 | 39 |\n\n| 20 | 1.207 | 313.924 | 330.824 | 1.272 | 1.709 | 355.368 | 376.168 | 1.809 | 37 |\n\n| 19 | 1.200 | 312.104 | 328.484 | 1.263 | 1.696 | 352.664 | 373.048 | 1.794 | 35 |\n\n| 18 | 1.193 | 310.284 | 326.144 | 1.254 | 1.683 | 349.960 | 369.928 | 1.779 | 33 |\n\n| 17 | 1.186 | 308.464 | 323.804 | 1.245 | 1.670 | 347.256 | 366.808 | 1.764 | 31 |\n\n| 16 | 1.179 | 306.644 | 321.464 | 1.236 | 1.657 | 344.552 | 363.688 | 1.749 | 29 |\n\n| 15 | 1.172 | 304.824 | 319.124 | 1.227 | 1.644 | 341.848 | 360.568 | 1.734 | 27 |\n\n| 14 | 1.165 | 303.004 | 316.784 | 1.218 | 1.631 | 339.144 | 357.448 | 1.719 | 25 |\n\n| 13 | 1.158 | 301.184 | 314.444 | 1.209 | 1.618 | 336.440 | 354.328 | 1.704 | 23 |\n\n| 12 | 1.151 | 299.364 | 312.104 | 1.200 | 1.605 | 333.736 | 351.208 | 1.689 | 21 |\n\n| 11 | 1.144 | 297.544 | 309.764 | 1.191 | 1.592 | 331.032 | 348.088 | 1.674 | 19 |\n\n**Table 3 (continued, top image):** 1.137 / 295.724 / 307.424 / 1.182 / 1.579 / 328.328 / 344.968 / 1.659 / 17 (row 10); 1.130 / 293.904 / 305.084 / 1.173 / 1.566 / 325.624 / 341.848 / 1.644 / 15 (row 9); 1.123 / 292.084 / 302.744 / 1.164 / 1.553 / 322.920 / 338.728 / 1.629 / 13 (row 8); 1.116 / 290.264 / 300.404 / 1.155 / 1.540 / 320.216 / 335.608 / 1.614 / 11 (row 7); 1.109 / 288.444 / 298.064 / 1.146 / 1.527 / 317.512 / 332.488 / 1.599 / 9 (row 6); 1.102 / 286.624 / 295.724 / 1.137 / 1.514 / 314.808 / 329.368 / 1.584 / 7 (row 5); 1.095 / 284.804 / 293.384 / 1.128 / 1.501 / 312.104 / 326.248 / 1.569 / 5 (row 4); 1.088 / 282.984 / 291.044 / 1.119 / 1.488 / 309.400 / 323.128 / 1.554 / 3 (row 3); 1.081 / 281.164 / 288.704 / 1.110 / 1.475 / 306.696 / 320.008 / 1.539 / 1 (row 2); 1.074 / 279.344 / 286.364 / 1.101 / 1.462 / 303.992 / 316.888 / 1.524 / 0 (row 1)\n\n**Table header and column labels (top image, rotated):** 2005 / الدورة الأهلية / السنة / مراتب رئيس / مراتب ملحق / حارس سيارة / حارس ملحقة / 1982 مارس 16 على المفروغ\n\n**Bottom half (table 4 and 5, rotated):**\n\n| الرقم | | | | | |\n\n|---|---|---|---|---|---|\n\n| 24 | 533.748 | 466.148 | 1982 |\n\n| 23 | 528.548 | 460.948 | |\n\n| 22 | 523.348 | 455.748 | |\n\n| 21 | 518.148 | 450.548 | |\n\n| 20 | 512.948 | 445.348 | |\n\n| 19 | 507.748 | 440.148 | |\n\n| 18 | 502.548 | 434.948 | |\n\n| 17 | 497.348 | 429.748 | |\n\n| 16 | 492.148 | 424.548 | |\n\n| 15 | 486.948 | 419.348 | |\n\n| 14 | 481.748 | 414.148 | |\n\n**Table 5 (bottom right, rotated):** 726.500 / 717.500 / 708.500 / 699.500 / 690.500 / 681.500 / 672.500 / 663.500 / 654.500 / 645.500 / 636.500 / 627.500 / 618.500 / 609.500 / 600.500 / 591.500 / 582.500 / 573.500 / 564.500 / 555.500 / 546.500 / 537.500 / 528.500 / 519.500\n\nTitles and notes: جدول الأجور بعنوان ... / تفصيل الأجور المنصوص عليها بهذا الجدول لسنة 1982 المؤرخ في 16 مارس 1982 / جدول الأجور ... / الملاحظة : ... / الجدول رقم 3 / الجدول رقم 4 / الجدول رقم 5 / الدرجة الأهلية / الصنف / 2005 جانفي 1\n\n**Footer:**\n\n**Note:** The page is printed rotated 90°, and the numeric cells are small and dense. I can read the headers and footer reliably, but I cannot transcribe every numeric cell accurately, so I have not reproduced the table body.\n\n**Top image (rotated salary table, column headers as printed):**\n\n| Column headers (even series) | Column headers (odd series) |\n\n|---|---|\n\n| 24, 23, 22, 21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11 | 45, 43, 41, 39, 37, 35, 33, 31, 29, 27, 25, 23, 21, 19 |\n\n**Bottom image (rotated table, column headers and row labels):**\n\n| Column headers | Row labels (Arabic, as printed) |\n\n|---|---|\n\n| 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0 | شغل، شغل مكتتي، شغل مساعد، عمل، عمل ذو كفاءة، عمل ذو كفاءة عالية، المنحة |\n\n**Marginal Arabic text (bottom image, right side, partly legible):**\n\n- \"الاتفاقية المشتركة القطاعية\" (sectoral collective agreement)\n\n- \"تابع للجدول الذي بالصفحة السابقة\" (continued from the previous table)\n\n- \"2006 جانفي 1 من ابتداء جدول الأجور بالوحدة\" (salary table by unit, effective 1 January 2006)\n\n**Footer:**\n\n- صفحة 446 (page 446)\n\n- عدد 7 (issue 7)\n\n**Vertical note (bottom image, rotated):** \"ملاحظة: تتضمن الأجور المضمونة بهذا الجدول ... عدد 501 لسنة 1982 المؤرخ في 16 مارس 1982 ... عدد 437 لسنة 1981 المؤرخ في 7 أفريل 1981 ...\" (Note: the guaranteed wages in this table include … Decree No. 501 of 1982 dated 16 March 1982 … Decree No. 437 of 1981 dated 7 April 1981 …). Parts of this line are not fully legible.\n\n**Note:** Both images are rotated 90°, and the numeric tables are dense and partly low-resolution, so this transcription is incomplete and may contain reading errors. The legible header, footnote, and footer text is given in full, and the table is transcribed only for the columns I could read reliably.\n\n**Top image (rotated, page header and table, first part)**\n\nHeader (rotated, right margin): الرائد الرسمي للجمهورية التونسية (Official Gazette of the Republic of Tunisia)\n\nTable header, top to bottom: ت (No.), الشرائح / الفئات (Categories), 2006 ... 1982\n\n**Bottom image (rotated, continuation of table)**\n\n| Row label | Col. 1 | Col. 2 | Col. 3 | Col. 4 | Col. 5 | Col. 6 | Col. 7 | Col. 8 | Col. 9 | Col. 10 | Col. 11 |\n\n|---|---|---|---|---|---|---|---|---|---|---|---|\n\n| 19 / 11 | 1.767 | 1.781 | 1.795 | 1.809 | 1.823 | 1.837 | 1.851 | 1.865 | 1.879 | 1.893 | 1.907 |\n\n| 17 / 10 | 1.753 | 1.767 | 1.781 | 1.795 | 1.809 | 1.823 | 1.837 | 1.851 | 1.865 | 1.879 | 1.893 |\n\n| 15 / 9 | 1.739 | 1.753 | 1.767 | 1.781 | 1.795 | 1.809 | 1.823 | 1.837 | 1.851 | 1.865 | 1.879 |\n\n| 13 / 8 | 1.725 | 1.739 | 1.753 | 1.767 | 1.781 | 1.795 | 1.809 | 1.823 | 1.837 | 1.851 | 1.865 |\n\n| 11 / 7 | 1.711 | 1.725 | 1.739 | 1.753 | 1.767 | 1.781 | 1.795 | 1.809 | 1.823 | 1.837 | 1.851 |"
+    },
+    "journal-officiel/act": {
+      "id": "journal-officiel/ar/2006/010:L609:act:L609:1",
+      "parent_id": "journal-officiel/ar/2006/010:L609",
+      "kind": "act",
+      "part": 1,
+      "corpus": "journal-officiel",
+      "lang": "ar",
+      "year": 2006,
+      "issue": "010",
+      "text_lang": "fr",
+      "source_path": "journal-officiel/ar/2006/010.md",
+      "page_range": [
+        18,
+        19
+      ],
+      "source_line_ranges": [
+        {
+          "page": 18,
+          "start_line": 609,
+          "end_line": 611
+        },
+        {
+          "page": 18,
+          "start_line": 613,
+          "end_line": 613
+        },
+        {
+          "page": 18,
+          "start_line": 615,
+          "end_line": 616
+        },
+        {
+          "page": 18,
+          "start_line": 618,
+          "end_line": 624
+        },
+        {
+          "page": 18,
+          "start_line": 626,
+          "end_line": 628
+        },
+        {
+          "page": 18,
+          "start_line": 630,
+          "end_line": 632
+        },
+        {
+          "page": 18,
+          "start_line": 634,
+          "end_line": 634
+        },
+        {
+          "page": 18,
+          "start_line": 637,
+          "end_line": 637
+        },
+        {
+          "page": 19,
+          "start_line": 642,
+          "end_line": 642
+        },
+        {
+          "page": 19,
+          "start_line": 644,
+          "end_line": 644
+        },
+        {
+          "page": 19,
+          "start_line": 646,
+          "end_line": 646
+        },
+        {
+          "page": 19,
+          "start_line": 648,
+          "end_line": 648
+        },
+        {
+          "page": 19,
+          "start_line": 650,
+          "end_line": 650
+        },
+        {
+          "page": 19,
+          "start_line": 652,
+          "end_line": 652
+        },
+        {
+          "page": 19,
+          "start_line": 654,
+          "end_line": 654
+        },
+        {
+          "page": 19,
+          "start_line": 656,
+          "end_line": 656
+        },
+        {
+          "page": 19,
+          "start_line": 658,
+          "end_line": 658
+        },
+        {
+          "page": 19,
+          "start_line": 660,
+          "end_line": 660
+        },
+        {
+          "page": 19,
+          "start_line": 662,
+          "end_line": 662
+        }
+      ],
+      "review_flags": [
+        "missing_act_title"
+      ],
+      "title": null,
+      "issuer": "| MINISTERE DES FINANCES | وزارة المالية |",
+      "instrument_type": null,
+      "instrument_number": null,
+      "text": "| MINISTERE DES FINANCES | وزارة المالية |\n\n| DIRECTION GENERALE DES DOUANES | الإدارة العامة للديوانة |\n\n| BUREAU : | المكتب : .............. |\n\nالتصريح بالعملة لدى الديوانة\n\nDECLARATION DE DEVISE A LA DOUANE CURRENCY CUSTOMS DECLARATION\n\n| Label | Value |\n\n|---|---|\n\n| NOM / NAME | ........................................................................ اللقب |\n\n| PRENOM / FIRST NAME | ........................................................................ الإسم |\n\n| NATIONALITE / NATIONALITY | ........................................................................ الجنسية |\n\n| N° DU PASSEPORT / PASSPORT N° | ..... ........................................................................ رقم جواز السفر |\n\n| DATE D'ENTREE | ........................................................................ تاريخ الدخول |\n\n| AMOUNT- MONTANT -المبلغ | CURRENCY-DEVISE -العملة |\n\n|---|---|\n\n| ……………………………………………………………… / ……………………………………………………………… / ……………………………………………………………… / ……………………………………………………………… | ……………………………………………………………… / ……………………………………………………………… / ……………………………………………………………… / ……………………………………………………………… |\n\n| SIGNATURE | الإمضاء |\n\n|---|---|\n\n| ................................... | ................................... |\n\n← IMPORANT ←هام جدّا←\n\n|---|---|---|\n\nIMPORTANT – هام جدا\n\n1- التصريح بالعملة الأجنبية المواردة عند الدخول ضروري لغير المقيمين الذين يريدون إعادة تصدير العملة إذا تجاوز مقدارها ............................ بالدينار التونسي أي ما يعادل ........................ أورو / أو ............................ دولار أمريكي\n\n• Les non résidents qui désirent réexporter un reliquat de devises dépassant .............Euro ou ......US dollars sont tenus de déclarer à leur arrivée les devises importées.\n\n• Non residents willing to re-export a reminder of foreign currency exceed ...................Euro or ......US dollar must declare imported currency on arrival.\n\n2- التصريح بالعملة الأجنبية عند الدخول واجب لغير المقيمين قصد التمكن من فتح حساب بالعملة الأجنبية أو بالدينار القابل للتحويل أو إعادة تصدير المبلغ بعد التصريح به.\n\n• Les non résidents sont tenus de déclarer les devises à l'entrée afin de pouvoir ouvrir un compte en devises étrangères ou en Dinar convertible ou réexporter le montant restant après déclaration.\n\n• Non residents must declare imported foreign currency on arrival in order to open a foreign currency bank account or a convertible tunisian Dinar bank account or re-export the amount left after déclaration.\n\n3- التصريح إجباري عند الدخول بمبالغ العملة الأجنبية المواردة التي تفوق 25000 دينار تونسي أي ما يعادل 15000 أورو أو 20.000 دولار.\n\n• Tout montant de devises importées dépassant l'équivalent de 15000 Euro ou 20.000 US dollars doit faire l'objet de déclaration à l'arrivée.\n\n• Any amount of foreign currency imported that exceeded the equivalent of 15000 Euro or 20.000 US dollars must be declared on arrival.\n\nنسخة مطابقة : الرئيس المدير العام للمطبعة الرسمية للجمهورية التونسية | ت د و ب (د) : 0330 9061 | تعريف الإمضاء : رئيس البلدية"
+    },
+    "journal-officiel/act_context": {
+      "id": "journal-officiel/ar/2008/004:L3730:act_context:L3730:8",
+      "parent_id": "journal-officiel/ar/2008/004:L3730",
+      "kind": "act_context",
+      "part": 8,
+      "corpus": "journal-officiel",
+      "lang": "ar",
+      "year": 2008,
+      "issue": "004",
+      "text_lang": "fr",
+      "source_path": "journal-officiel/ar/2008/004.md",
+      "page_range": [
+        113,
+        114
+      ],
+      "source_line_ranges": [
+        {
+          "page": 113,
+          "start_line": 5153,
+          "end_line": 5183
+        },
+        {
+          "page": 114,
+          "start_line": 5190,
+          "end_line": 5190
+        },
+        {
+          "page": 114,
+          "start_line": 5192,
+          "end_line": 5192
+        },
+        {
+          "page": 114,
+          "start_line": 5194,
+          "end_line": 5194
+        },
+        {
+          "page": 114,
+          "start_line": 5196,
+          "end_line": 5196
+        },
+        {
+          "page": 114,
+          "start_line": 5198,
+          "end_line": 5198
+        },
+        {
+          "page": 114,
+          "start_line": 5200,
+          "end_line": 5200
+        },
+        {
+          "page": 114,
+          "start_line": 5202,
+          "end_line": 5202
+        },
+        {
+          "page": 114,
+          "start_line": 5204,
+          "end_line": 5204
+        },
+        {
+          "page": 114,
+          "start_line": 5206,
+          "end_line": 5206
+        },
+        {
+          "page": 114,
+          "start_line": 5208,
+          "end_line": 5208
+        },
+        {
+          "page": 114,
+          "start_line": 5210,
+          "end_line": 5210
+        },
+        {
+          "page": 114,
+          "start_line": 5212,
+          "end_line": 5212
+        },
+        {
+          "page": 114,
+          "start_line": 5214,
+          "end_line": 5214
+        },
+        {
+          "page": 114,
+          "start_line": 5216,
+          "end_line": 5216
+        },
+        {
+          "page": 114,
+          "start_line": 5218,
+          "end_line": 5218
+        },
+        {
+          "page": 114,
+          "start_line": 5220,
+          "end_line": 5220
+        },
+        {
+          "page": 114,
+          "start_line": 5222,
+          "end_line": 5222
+        },
+        {
+          "page": 114,
+          "start_line": 5224,
+          "end_line": 5224
+        },
+        {
+          "page": 114,
+          "start_line": 5226,
+          "end_line": 5226
+        },
+        {
+          "page": 114,
+          "start_line": 5228,
+          "end_line": 5228
+        },
+        {
+          "page": 114,
+          "start_line": 5230,
+          "end_line": 5230
+        },
+        {
+          "page": 114,
+          "start_line": 5232,
+          "end_line": 5232
+        },
+        {
+          "page": 114,
+          "start_line": 5234,
+          "end_line": 5234
+        },
+        {
+          "page": 114,
+          "start_line": 5236,
+          "end_line": 5236
+        },
+        {
+          "page": 114,
+          "start_line": 5238,
+          "end_line": 5238
+        },
+        {
+          "page": 114,
+          "start_line": 5240,
+          "end_line": 5240
+        },
+        {
+          "page": 114,
+          "start_line": 5242,
+          "end_line": 5242
+        },
+        {
+          "page": 114,
+          "start_line": 5244,
+          "end_line": 5244
+        },
+        {
+          "page": 114,
+          "start_line": 5246,
+          "end_line": 5246
+        },
+        {
+          "page": 114,
+          "start_line": 5248,
+          "end_line": 5248
+        },
+        {
+          "page": 114,
+          "start_line": 5250,
+          "end_line": 5250
+        },
+        {
+          "page": 114,
+          "start_line": 5252,
+          "end_line": 5252
+        },
+        {
+          "page": 114,
+          "start_line": 5254,
+          "end_line": 5254
+        },
+        {
+          "page": 114,
+          "start_line": 5256,
+          "end_line": 5256
+        },
+        {
+          "page": 114,
+          "start_line": 5258,
+          "end_line": 5258
+        },
+        {
+          "page": 114,
+          "start_line": 5260,
+          "end_line": 5260
+        }
+      ],
+      "review_flags": [],
+      "title": "أمر عدد 48 لسنة 2008 مؤرخ في 2 جانفي 2008 يتعلق بإحداث دائرة تدخل عقاري لفائدة الوكالة العقارية للسكنى ببلديّة سيدي بوعلي من ولاية سوسة.",
+      "issuer": "وزارة التجهيز و الإسكان كما هو منقح و متمم بالأمر عـــدد 249 لسنة 1992 المـــؤرخ",
+      "instrument_type": "أمر",
+      "instrument_number": "2008-48",
+      "enacting_formula": null,
+      "text": "| 1212 | 128 | 202286 | 9426 |\n\n| 1213 | 129 | 202215 | 2536 |\n\n| 1214 | 130 | 203660 | 2110 |\n\n| 1215 | 131 | 202287 | 2515 |\n\n| 1216 | 135 | 202267 | 2250 |\n\n| 1217 | 136 | 202454 | 2999 |\n\n| 1218 | 137 | 203055 | 4959 |\n\n| 1219 | 142 | 202717 | 4292 |\n\n| 1220 | 143 | 203063 | 2463 |\n\n| 1221 | 144 | 202370 | 2522 |\n\n| 1222 | 150 | 202718 | 4292 |\n\n| 1223 | 151 | 202719 | 4629 |\n\n| 1224 | 160 | 202371 | 9340 |\n\n| 1225 | 161 | 202372 | 1252 |\n\n| 1226 | 162 | 202373 | 2279 |\n\n| 1227 | 163 | 202489 | 4655 |\n\n| 1228 | 164 | 202466 | 2423 |\n\n| 1229 | 166 | 202485 | 7032 |\n\n| 1230 | 167 | 202486 | 4091 |\n\n| 1231 | 169 | 202412 | 14200 |\n\n| 1232 | 173 | 202450 | 9540 |\n\n| 1233 | 174 | 202485 | 3784 |\n\n| 1234 | 175 | 202486 | 7367 |\n\n| 1235 | 176 | 202485 | 101 |\n\n| 1236 | 178 | 202342 | 4565 |\n\n| 1237 | 179 | 202343 | 4503 |\n\n| 1238 | 180 | 202462 | 7513 |\n\n| 1239 | 181 | 202344 | 9154 |\n\n| 1240 | 182 | 202452 | 9331 |\n\n| 1241 | 183 | 202375 | 2154 |\n\n| 1242 | 186 | 202465 | 4571 |\n\n1243 | 187 | 202484 | 10130\n\n1244 | 188 | 202484 | 5891\n\n1245 | 189 | 202459 | 4587\n\n1246 | 190 | 202475 | 1319\n\n1247 | 191 | 202470 | 9858\n\n1248 | 193 | 202474 | 1689\n\n1249 | 194 | 202595 | 4538\n\n1250 | 195 | 202595 | 2061\n\n1251 | 196 | 202476 | 6458\n\n1252 | 197 | 202476 | 2402\n\n1253 | 199 | 202472 | 1196\n\n1254 | 200 | 202455 | 20950\n\n1255 | 201 | 202477 | 4597\n\n1256 | 202 | 202453 | 6822\n\n1257 | 203 | 202467 | 18210\n\n1258 | 204 | 202596 | 4740\n\n1259 | 205 | 202597 | 6761\n\n1260 | 206 | 202598 | 4576\n\n1261 | 207 | 202599 | 4667\n\n1262 | 208 | 202600 | 4624\n\n1263 | 209 | 202601 | 2196\n\n1264 | 211 | 202449 | 14730\n\n1265 | 212 | 202471 | 11650\n\n1266 | 213 | 202457 | 9792\n\n1267 | 214 | 203643 | 8409\n\n1268 | 215 | 202602 | 1951\n\n1269 | 216 | 203284 | 60630\n\n1270 | 218 | 202606 | 2366\n\n1271 | 219 | 202603 | 2430\n\n1272 | 220 | 202481 | 4682\n\n1273 | 221 | 202607 | 4847\n\n1274 | 223 | 204457 | 4689\n\n1275 | 224 | 202464 | 7584\n\n1276 | 227 | 203658 | 4602\n\n1277 | 228 | 202463 | 2449\n\n1278 | 231 | 202480 | 1986"
+    }
+  }
+}

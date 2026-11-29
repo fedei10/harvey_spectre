@@ -3,6 +3,7 @@
 !/.gitignore
 !/backend/
 !/frontend/
+!/docker-compose.yml
 
 # Python virtual environments, including renamed local copies.
 venv/

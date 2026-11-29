@@ -37,5 +37,22 @@ class Settings(BaseSettings):
     FREELLMAPI_TIMEOUT: float = 30.0
     FREELLMAPI_MAX_RETRIES: int = 2
 
+    # Elasticsearch
+    ELASTICSEARCH_URL: str = "http://localhost:9200"
+    ELASTICSEARCH_REQUEST_TIMEOUT: float = 10.0
+    ELASTICSEARCH_INDEX: str = "tunisian_legal_chunks_v1"
+    # Legal RAG dataset
+
+    LEGAL_DATASET_PATH: Path = Path(
+        "/mnt/fedei/linux/project/dataset2/segments_fr_clean.jsonl"
+    )
+
+    LEGAL_INDEX_BATCH_SIZE: int = 500
+
+
+
+
+
+
 
 settings = Settings()

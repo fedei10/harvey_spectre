@@ -8,14 +8,22 @@ from app.ai_engineering.agent.checkpoint import postgres_checkpointer
 from app.services.PostgreSQL.connection import test_postgres_connection
 from app.services.Redis.connection import test_redis_connection
 from app.config import settings
+from app.services.Elasticsearch.connection import (
+    create_elasticsearch_client,
+)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Create/migrate checkpoint tables before accepting chat requests.
-    async with postgres_checkpointer(setup=True) as saver:
-        app.state.graph = build_graph(saver)
-        yield
+    elasticsearch_client = create_elasticsearch_client()
+    try:
+        app.state.elasticsearch = elasticsearch_client
+        async with postgres_checkpointer(setup=True) as saver:
+            app.state.graph = build_graph(saver)
+            yield
+
+    finally:
+        await elasticsearch_client.close()
 
 
 app = FastAPI(

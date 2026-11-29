@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException , Request
 from openai import OpenAIError, APITimeoutError
 import groq
 from app.services.groq.connection import test_groq_connection
@@ -45,3 +45,28 @@ def check_codecraft_api_key():
 @router.get("/CODE_CRAFT/GET_MODELS")
 def get_codecraft_models():
     return {"status": "success", "models": _fetch_models()}
+
+
+
+@router.get("/elasticsearch")
+async def check_elasticsearch(request: Request):
+
+    client = request.app.state.elasticsearch
+
+    try:
+        info = await client.info()
+        health = await client.cluster.health()
+
+        return {
+            "status": "connected",
+            "version": info["version"]["number"],
+            "cluster": info["cluster_name"],
+            "cluster_health": health["status"],
+        }
+
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Elasticsearch is unavailable.",
+        ) from exc
+

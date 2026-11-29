@@ -1,0 +1,22 @@
+{
+  "source": "/mnt/fedei/linux/project/dataset2/segments_fr_clean.jsonl",
+  "records_inspected": 10000,
+  "field_counts": {
+    "corpus": 10000,
+    "id": 10000,
+    "issue": 10000,
+    "kind": 10000,
+    "lang": 10000,
+    "page_range": 10000,
+    "parent_id": 10000,
+    "part": 10000,
+    "review_flags": 10000,
+    "section": 10000,
+    "source_line_ranges": 10000,
+    "source_path": 10000,
+    "text": 10000,
+    "text_lang": 10000,
+    "tracking_id": 9778,
+    "year": 10000
+  }
+}
