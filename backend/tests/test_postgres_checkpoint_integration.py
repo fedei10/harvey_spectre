@@ -8,7 +8,7 @@ import unittest
 from uuid import uuid4
 
 from langgraph.graph import MessagesState, START, StateGraph
-from app.ai_engineering.agent.checkpoint import postgres_checkpointer
+from app.infrastructure.postgres.checkpoint import postgres_checkpointer
 
 
 @unittest.skipUnless(

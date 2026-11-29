@@ -5,7 +5,7 @@ from langchain_core.messages import AIMessage, HumanMessage, RemoveMessage
 from pydantic import SecretStr
 
 from app.ai_engineering.agent.nodes.summarize import summarize_conversation
-from app.config import settings
+from app.core.config import settings
 
 
 def conversation(turns: int):

@@ -1,25 +1,13 @@
-
-import json
-
-from pathlib import Path
-
 from pydantic import ValidationError
 
-from app.schemas.index import (
-    LegalSegment
-)
-
-
-DATASET_PATH = Path(
-    "/mnt/fedei/linux/project/dataset2/"
-    "segments_fr_clean.jsonl"
-)
+from app.core.data_config import DatasetSettings
+from app.schemas.legal_segment import LegalSegment
 
 
 def main():
 
     # Read one JSONL record
-    with DATASET_PATH.open(
+    with DatasetSettings().LEGAL_DATASET_PATH.open(
         "r",
         encoding="utf-8"
     ) as file:

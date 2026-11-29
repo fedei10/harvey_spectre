@@ -3,8 +3,8 @@ from unittest.mock import patch
 
 from pydantic import SecretStr
 
-from app.ai_engineering.agent.checkpoint import get_checkpoint_dsn
-from app.config import settings
+from app.infrastructure.postgres.checkpoint import get_checkpoint_dsn
+from app.core.config import settings
 
 
 class CheckpointDsnTests(unittest.TestCase):

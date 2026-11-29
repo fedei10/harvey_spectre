@@ -105,5 +105,3 @@ SQLAlchemy>=2.0,<3.0
 # Legal search and PDF ingestion
 elasticsearch[async]==8.17.0
 PyMuPDF==2.1
-sentence-transformers==6.3.0
-torch==2.15.0

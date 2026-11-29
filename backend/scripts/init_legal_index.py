@@ -1,16 +1,17 @@
 import asyncio
 
-from app.config import settings
+from app.core.data_config import ElasticsearchSettings
 
-from app.services.Elasticsearch import create_elasticsearch_client
+from app.infrastructure.elasticsearch.client import create_elasticsearch_client
 
-from app.ai_engineering.legal_rag.index import (
+from app.infrastructure.elasticsearch.index import (
     create_legal_index,
 )
 
 
 async def main():
 
+    settings = ElasticsearchSettings()
     client = create_elasticsearch_client()
 
     try:

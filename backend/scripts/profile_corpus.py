@@ -1,13 +1,13 @@
 import json
-
-from pathlib import Path
+import sys
 from collections import Counter, defaultdict
+from pathlib import Path
 
+# This profiler also supports invocation by file path from outside the backend.
+if __name__ == "__main__" and not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-DATASET_PATH = Path(
-    "/mnt/fedei/linux/project/dataset2/"
-    "segments_fr_clean.jsonl"
-)
+from app.core.data_config import DatasetSettings
 
 
 def profile_dataset(path: Path):
@@ -104,7 +104,7 @@ def profile_dataset(path: Path):
 
 if __name__ == "__main__":
 
-    report = profile_dataset(DATASET_PATH)
+    report = profile_dataset(DatasetSettings().LEGAL_DATASET_PATH)
 
     with open(
         "full_corpus_profile.json",

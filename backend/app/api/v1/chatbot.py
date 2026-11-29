@@ -4,12 +4,12 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 
-from app.ai_engineering.agent.deps import get_graph
-from app.config import settings
+from app.api.dependencies import get_graph
+from app.core.config import settings
 from app.schemas.chat import ChatRequest, ChatResponse
 from app.services.chat import run_chat, stream_chat
 from app.services.chat_errors import chat_error
-from app.services.freellm_api import get_available_models
+from app.infrastructure.providers.freellm_api import get_available_models
 
 router = APIRouter()
 Graph = Annotated[Any, Depends(get_graph)]

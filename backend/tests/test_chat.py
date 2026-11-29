@@ -1,16 +1,15 @@
 import unittest
-import tempfile
-from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import httpx
+from openai import APIConnectionError as OpenAIConnectionError
 from langchain_core.messages import AIMessage
 from langgraph.checkpoint.memory import InMemorySaver
 from groq import APIConnectionError, APITimeoutError, AuthenticationError, RateLimitError
 from pydantic import SecretStr
 
 from app.ai_engineering.agent.graph import build_graph
-from app.config import settings
+from app.core.config import settings
 from app.main import app
 
 
@@ -18,11 +17,11 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         app.state.graph = build_graph(InMemorySaver())
         self.client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
-        self.model_patch = patch("app.ai_engineering.agent.nodes.llm.ChatGroq")
+        self.model_patch = patch("app.ai_engineering.agent.nodes.llm.ChatOpenAI")
         self.model = self.model_patch.start()
         self.bound = AsyncMock()
         self.model.return_value.bind_tools.return_value = self.bound
-        self.key_patch = patch.object(settings, "GROQ_API_KEY", SecretStr("test-key"))
+        self.key_patch = patch.object(settings, "FREELLMAPI_API_KEY", SecretStr("test-key"))
         self.key_patch.start()
 
     async def asyncTearDown(self):
@@ -43,8 +42,8 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         third = await self.client.post("/v1/chat", json={"message": "New chat"})
         self.assertNotEqual(third.json()["conversation_id"], cid)
         self.assertEqual(len(self.bound.ainvoke.call_args.args[0]), 2)
-        self.assertNotIn("base_url", self.model.call_args.kwargs)
-        self.assertEqual(self.model.call_args.kwargs["model"], settings.GROQ_MODEL_NAME)
+        self.assertEqual(self.model.call_args.kwargs["base_url"], settings.FREELLMAPI_BASE_URL)
+        self.assertEqual(self.model.call_args.kwargs["model"], settings.FREELLMAPI_MODEL_NAME)
         self.assertEqual(self.model.call_args.kwargs["api_key"], "test-key")
 
     async def test_tool_result_returns_to_model(self):
@@ -54,6 +53,8 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
         ]
         response = await self.client.post("/v1/chat", json={"message": "What time is it?"})
         self.assertEqual(response.status_code, 200)
+        bound_tools = self.model.return_value.bind_tools.call_args.args[0]
+        self.assertEqual([tool.name for tool in bound_tools], ["get_current_time"])
         self.assertEqual(self.bound.ainvoke.await_count, 2)
         self.assertEqual(self.bound.ainvoke.call_args.args[0][-1].type, "tool")
 
@@ -63,7 +64,14 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(response.status_code, 422)
         self.bound.ainvoke.assert_not_awaited()
 
-    async def test_provider_errors(self):
+    async def test_current_provider_error_preserves_public_fallback(self):
+        error = OpenAIConnectionError(request=httpx.Request("POST", "http://provider.test"))
+        self.bound.ainvoke.side_effect = error
+        response = await self.client.post("/v1/chat", json={"message": "Hi"})
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(response.json()["detail"], "Chat failed. Please try again.")
+
+    async def test_groq_error_compatibility(self):
         request = httpx.Request("POST", "https://api.groq.com/openai/v1/chat/completions")
         for error, status in [(APIConnectionError(request=request), 502), (APITimeoutError(request=request), 504)]:
             self.bound.ainvoke.side_effect = error
@@ -71,7 +79,7 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(response.status_code, status)
 
     async def test_missing_key(self):
-        with patch.object(settings, "GROQ_API_KEY", None):
+        with patch.object(settings, "FREELLMAPI_API_KEY", SecretStr("")):
             response = await self.client.post("/v1/chat", json={"message": "Hi"})
         self.assertEqual(response.status_code, 503)
 
@@ -89,11 +97,11 @@ class ChatTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn(detail, result.json()["detail"])
 
     async def test_chat_does_not_require_codecraft_key(self):
-        self.bound.ainvoke.return_value = AIMessage(content="Hello from Groq!")
+        self.bound.ainvoke.return_value = AIMessage(content="Hello from FreeLLM!")
         with patch.object(settings, "OPENAI_API_KEY", None):
             response = await self.client.post("/v1/chat", json={"message": "Hi"})
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["response"], "Hello from Groq!")
+        self.assertEqual(response.json()["response"], "Hello from FreeLLM!")
 
     async def test_history_persists_with_same_checkpointer(self):
         # Unit-level thread persistence; cloud Postgres is an integration test.

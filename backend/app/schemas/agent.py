@@ -1,7 +1,6 @@
-from langgraph.graph import MessagesState
+"""Compatibility exports from app.ai_engineering.agent.state."""
+from app.ai_engineering.agent.state import (
+    AgentState,
+)
 
-
-class AgentState(MessagesState):
-    """Conversation messages, accumulated across turns."""
-    summary:str = None
-    model: str | None = None
+__all__ = ["AgentState"]

@@ -1,3 +1,8 @@
+from pydantic import BaseModel
+from enum import Enum
+from dataclasses import dataclass
+
+
 class RetrievalCollection(str, Enum):
     LEGAL = "legal"
     CONTEXT = "context"

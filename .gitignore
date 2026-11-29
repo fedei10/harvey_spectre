@@ -1,9 +1,13 @@
-# Track only the two applications and this file at the repository root.
+# Track the applications, architecture guidance and local service definition.
 /*
 !/.gitignore
 !/backend/
 !/frontend/
 !/docker-compose.yml
+!/AGENTS.md
+!/docs/
+/docs/*
+!/docs/ARCHITECTURE.md
 
 # Python virtual environments, including renamed local copies.
 venv/

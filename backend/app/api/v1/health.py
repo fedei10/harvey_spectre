@@ -1,9 +1,9 @@
 from fastapi import APIRouter, HTTPException , Request
 from openai import OpenAIError, APITimeoutError
 import groq
-from app.services.groq.connection import test_groq_connection
+from app.infrastructure.providers.groq import test_groq_connection
 
-from app.services.codecraft.connection import get_models
+from app.infrastructure.providers.codecraft import get_models
 
 
 router = APIRouter(prefix="/health", tags=["Health"])

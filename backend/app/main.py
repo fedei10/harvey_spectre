@@ -2,13 +2,12 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.api import system
 from app.api.v1 import chatbot, health
 from app.ai_engineering.agent.graph import build_graph
-from app.ai_engineering.agent.checkpoint import postgres_checkpointer
-from app.services.PostgreSQL.connection import test_postgres_connection
-from app.services.Redis.connection import test_redis_connection
-from app.config import settings
-from app.services.Elasticsearch.connection import (
+from app.infrastructure.postgres.checkpoint import postgres_checkpointer
+from app.core.config import settings
+from app.infrastructure.elasticsearch.client import (
     create_elasticsearch_client,
 )
 
@@ -34,17 +33,4 @@ app = FastAPI(
 )
 app.include_router(chatbot.router, prefix="/v1", tags=["Chatbot"])
 app.include_router(health.router, prefix="/v1", tags=["Health"])
-
-
-@app.get("/test")
-def test_connections():
-    return {
-        "groq_chat": health.check_groq_connection()["status"],
-        "redis": test_redis_connection(),
-        "postgres": test_postgres_connection(),
-    }
-
-
-@app.get("/")
-async def read_root():
-    return {"message": "Welcome to My FastAPI Application!"}
+app.include_router(system.router)

@@ -1,7 +1,5 @@
 import json
-import tempfile
 import unittest
-from pathlib import Path
 from unittest.mock import patch
 
 import httpx
@@ -9,22 +7,16 @@ from fastapi.testclient import TestClient
 from groq import Groq
 from pydantic import SecretStr
 
-from app.config import settings
+from app.core.config import settings
 from app.main import app
 
 
 class GroqConnectionTests(unittest.TestCase):
     def setUp(self):
-        self.directory = tempfile.TemporaryDirectory()
-        self.db_patch = patch.object(settings, "CHECKPOINT_DB", str(Path(self.directory.name) / "test.sqlite"))
-        self.db_patch.start()
         self.client = TestClient(app)
-        self.client.__enter__()
-
-    def tearDown(self):
-        self.client.__exit__(None, None, None)
-        self.db_patch.stop()
-        self.directory.cleanup()
+        self.addCleanup(self.client.close)
+        self.enterContext(patch("app.api.system.test_postgres_connection", return_value="OK"))
+        self.enterContext(patch("app.api.system.test_redis_connection", return_value="OK"))
 
     def transport_client(self, handler, **kwargs):
         return Groq(http_client=httpx.Client(transport=httpx.MockTransport(handler)), **kwargs)
@@ -39,7 +31,7 @@ class GroqConnectionTests(unittest.TestCase):
                 "choices": [{"index": 0, "message": {"role": "assistant", "content": "OK"}, "finish_reason": "stop"}],
             })
         with patch.object(settings, "GROQ_API_KEY", SecretStr("test-groq-key")), patch.object(settings, "GROQ_MODEL_NAME", "openai/gpt-oss-120b"):
-            with patch("app.services.groq.connection.Groq", side_effect=lambda **kwargs: self.transport_client(handler, **kwargs)):
+            with patch("app.infrastructure.providers.groq.Groq", side_effect=lambda **kwargs: self.transport_client(handler, **kwargs)):
                 for route, key in [("/test", "groq_chat"), ("/v1/health/GROQ", "status")]:
                     response = self.client.get(route)
                     self.assertEqual(response.status_code, 200)
@@ -51,7 +43,7 @@ class GroqConnectionTests(unittest.TestCase):
                 def handler(request):
                     return httpx.Response(upstream, json={"error": {"message": "private provider detail"}})
                 with patch.object(settings, "GROQ_API_KEY", SecretStr("test-key")):
-                    with patch("app.services.groq.connection.Groq", side_effect=lambda **kwargs: self.transport_client(handler, **kwargs)):
+                    with patch("app.infrastructure.providers.groq.Groq", side_effect=lambda **kwargs: self.transport_client(handler, **kwargs)):
                         response = self.client.get("/test")
                         self.assertEqual(response.status_code, expected)
                         self.assertNotIn("private provider detail", response.text)
@@ -60,12 +52,12 @@ class GroqConnectionTests(unittest.TestCase):
         def handler(request):
             raise httpx.ReadTimeout("timeout", request=request)
         with patch.object(settings, "GROQ_API_KEY", SecretStr("test-key")):
-            with patch("app.services.groq.connection.Groq", side_effect=lambda **kwargs: self.transport_client(handler, **kwargs)):
+            with patch("app.infrastructure.providers.groq.Groq", side_effect=lambda **kwargs: self.transport_client(handler, **kwargs)):
                 self.assertEqual(self.client.get("/test").status_code, 504)
 
     def test_missing_key(self):
         for key in [None, SecretStr(""), SecretStr("   ")]:
             with patch.object(settings, "GROQ_API_KEY", key):
-                with patch("app.services.groq.connection.Groq") as factory:
+                with patch("app.infrastructure.providers.groq.Groq") as factory:
                     self.assertEqual(self.client.get("/test").status_code, 503)
                     factory.assert_not_called()

@@ -1,0 +1,173 @@
+# Harvey Spectre architecture
+
+Harvey Spectre is a Next.js frontend and a FastAPI modular monolith. The API, conversation service and LangGraph agent share a process. Offline commands import the same legal contracts as the backend. Their invocation is independent of the web server. The previous PostgreSQL legal retriever and indexer have been retired. The agent currently has one tool, `get_current_time`.
+
+## Current deployment
+
+```mermaid
+flowchart LR
+    B[Browser] --> N[Next.js server]
+    N -->|HTTP JSON and SSE| F[FastAPI]
+    F -->|in process| G[Conversation service and LangGraph]
+    G -->|OpenAI-compatible HTTP| L[FreeLLM provider]
+    G -->|thread checkpoints| P[(PostgreSQL)]
+    F -->|health| E[(Elasticsearch)]
+    F -->|diagnostics| R[(Redis)]
+    F -->|diagnostics| C[Groq and CodeCraft]
+    CLI[Offline audit commands] --> J[(Legal JSONL)]
+    I[Index setup and analyzer commands] --> E
+```
+
+Compose defines Elasticsearch on loopback with a named data volume. The repository supplies a Next.js start command and a FastAPI entry point. The backend Dockerfile is empty. PostgreSQL, Redis and the model endpoint are configured externally. The Neon sample function and the AgentQL/Playwright scaffold do not participate in chat.
+
+The browser uses `/api/chat` and `/api/models`. The Next.js server uses `BACKEND_URL` to reach `POST /v1/chat/stream` and `GET /v1/models`. FastAPI also supports `POST /v1/chat` for a JSON reply. The streaming route emits `start`, `delta`, optional `error`, and `done` frames. The proxy forwards bytes and cancellation. Existing root and health endpoints retain their paths.
+
+## Directory structure
+
+Canonical implementation paths and operational entry points are shown below. The migration inventory identifies compatibility exports.
+
+```text
+AGENTS.md
+docs/ARCHITECTURE.md
+docker-compose.yml
+frontend/
+  app/api/{chat,models}/route.ts
+  components/  hooks/  lib/  tests/
+backend/
+  app/
+    main.py
+    api/{dependencies,system}.py
+    api/v1/{chatbot,health}.py
+    services/{chat,chat_errors}.py
+    models/ingestion.py
+    schemas/{chat,legal_segment}.py
+    repositories/legal_segments.py
+    ai_engineering/
+      agent/{graph,state,init_checkpoints}.py
+      agent/nodes/{llm,summarize}.py
+      agent/prompts/{prompts.py,prompt_template.yaml}
+      agent/tools/clock.py
+      legal_rag/ingestion_policy.py
+    infrastructure/
+      elasticsearch/{client,index}.py
+      postgres/{checkpoint,connection}.py
+      providers/{codecraft,freellm_api,groq}.py
+      redis/client.py
+    db/{base,session}.py
+    db/models/user.py
+    core/{config,data_config,exceptions,security}.py
+  alembic/
+  scripts/
+  tests/
+  .env.example
+  requirements.txt
+dataset2/                         local datasets and segmentation tools
+```
+
+The tracked dataset snapshot under `backend/app/docs/`, local root scrapers, corpora and experimental directories are offline assets. The Python application root is `backend/`.
+
+## Responsibilities and dependency direction
+
+| Layer | Responsibility |
+|---|---|
+| API | Validate HTTP input through schemas, resolve the graph from the request and translate results to HTTP responses. Root and combined connectivity probes live in `api/system.py`. |
+| Application services | `run_chat` and `stream_chat` take a graph, invoke it and manage conversation IDs and events. The caller can supply an in-memory graph. |
+| Domain models | The collection enum and frozen ingestion decision have one canonical definition. Their behavior requires no storage or provider client. |
+| Schemas | Pydantic validates chat payloads and legal segments, including strict types, extra metadata and source-line bounds. The legal contract accepts text up to 6,000 characters. |
+| Repositories | The JSONL reader owns UTF-8 file access, lazy iteration and error translation. Validation errors carry the physical input line and preserve the Pydantic cause. |
+| AI engineering | Agent state, prompts, graph, nodes and tools reside together. The legal policy is a pure function of a validated segment. Its French-first classification sends records to collections and retains ordered review reasons. |
+| Infrastructure | PostgreSQL pool/checkpoints, connection probes, Elasticsearch client/index definitions, Redis and provider adapters. The existing Elasticsearch setup command creates an absent index and returns whether it created one. |
+| Database persistence | `db/base.py` owns ORM metadata. `db/models/user.py` maps the users table. `db/session.py` constructs the SQLAlchemy engine and session factory on first use. LangGraph manages its own checkpoint tables. |
+| Core configuration | Environment-backed settings and shared configuration defaults. Offline data and Elasticsearch settings can be validated independently. Security and exception modules are existing empty files. |
+| Operational scripts | Dataset inspection, validation, audits, profiles and Elasticsearch administration. The tolerant inspector skips malformed rows with diagnostics. The validated reader stops at the first invalid row. |
+| Automated tests | Backend unittest suites and frontend stream-parser tests. Test clients and fakes own their resources independently of production startup. |
+
+```mermaid
+flowchart TD
+    Startup[FastAPI lifespan] --> Infra[Infrastructure clients and checkpointer]
+    Startup --> Graph[Compiled agent graph]
+    API[HTTP routes] --> Service[Chat application service]
+    Service -->|injected graph| Graph
+    Graph --> State[Agent state and nodes]
+    Scripts[Dataset commands] --> Repo[JSONL repository]
+    Repo --> Schema[LegalSegment and SourceLineRange]
+    Policy[Ingestion policy] --> Schema
+    Policy --> Domain[IngestionDecision and RetrievalCollection]
+```
+
+The JSONL reader and policy can be called independently. There is currently no ingestion orchestrator joining them to Elasticsearch. Startup creates the Elasticsearch client, opens the checkpoint pool, calls checkpointer setup, builds the graph and releases runtime resources on shutdown. The model client is selected for the request. The sync PostgreSQL health probe uses psycopg2, while checkpoint persistence uses a Psycopg 3 async pool.
+
+## Configuration
+
+- Server settings read `backend/.env` regardless of the current directory. Process environment variables take precedence. Start with `backend/.env.example` and supply the model name, FreeLLM credentials and runtime store settings. The frontend uses its own `BACKEND_URL`.
+- Dataset commands read `DatasetSettings`. Set `LEGAL_DATASET_PATH` to override the checkout-relative default `dataset2/segments_fr_clean.jsonl`. The generic inspector takes its input and output explicitly. The profiler writes `full_corpus_profile.json` in its working directory.
+- Elasticsearch code uses `ElasticsearchSettings` for `ELASTICSEARCH_URL`, `ELASTICSEARCH_REQUEST_TIMEOUT` and `ELASTICSEARCH_INDEX`. Index creation stays an explicit operational command. The mapping and analyzer definitions are in `infrastructure/elasticsearch/index.py`.
+- Checkpoint DSN precedence is `LANGGRAPH_DATABASE_URL`, then `DATABASE_URL`, then the individual `POSTGRES_*` fields. SQLAlchemy uses `DATABASE_URL`. Existing server validation also requires the separate PostgreSQL and Redis fields. Use a disposable database for tests that enter the real lifespan, which runs checkpoint setup.
+- The browser's session list is React state. A backend `conversation_id` is the graph's persisted `thread_id`. The sidebar resets on reload. API authentication, ownership checks and durable session listing are outstanding capabilities.
+
+## Tests and local verification
+
+From `backend/` with the server settings supplied, run:
+
+```sh
+RUN_POSTGRES_INTEGRATION=0 LANGSMITH_TRACING=false venv/bin/python -m unittest discover -s tests -v
+venv/bin/python -m unittest discover -s tests -p test_legal_ingestion.py
+venv/bin/python -m unittest discover -s tests -p test_elasticsearch.py
+venv/bin/python -m scripts.test_legal_reader
+```
+
+The first command exercises chat, model mocks, stream events, graph checkpoints and isolated lifespan. The two focused suites also run in an offline checkout without server credentials. The last command validates up to 1,000 real records read-only. Use temporary JSONL for invalid records, language and length boundaries, blank lines and limits. Exercise analyzer definitions and index creation using a fake Elasticsearch client. Run `npm test` from `frontend/` for the SSE parser. The opt-in cloud integration writes a unique thread and reads it through a new connection pool.
+
+## Extending the legal pipeline
+
+**The next implementation belongs in `backend/app/ai_engineering/legal_rag/normalization.py`.** That file is reserved in this guide only. When implementing it, take a validated segment as input, specify what the output preserves, and cover the transformation with synthetic French and Arabic examples under `backend/tests/`. Keep provenance available for later stages.
+
+Future retrieval algorithms, evaluation and reranking belong under AI engineering. A concrete index or vector-store client belongs in infrastructure. Give search data access a repository boundary when a real caller exists. A service can coordinate stages when a use case requires ordering them. Add an HTTP route or graph tool only when the capability is ready to expose. External legal research should have an explicit provider adapter and a separately testable tool. The current graph has no legal-search tool.
+
+## Decisions and extraction strategy
+
+- Keep ordinary calls in process while these modules share a deployment. The separate frontend already has a versioned HTTP boundary. Additional internal services would introduce transport failures and versioning work before there is independent load.
+- Offline ingestion is the first extraction candidate. A future process can reuse the segment contract, lazy reader and policy while owning scheduling and writes. Version its input and output contracts when there are independent producers and consumers.
+- Retrieval can later expose a query/result contract once the new implementation exists. Extract embeddings separately only if model hardware, batch throughput or scaling justifies it. External research can follow provider limits and latency independently.
+- Keep conversation orchestration and graph persistence together while they share thread state and checkpoint lifecycle. Before exposing conversations across users, establish authentication and ownership at the API boundary.
+- The existing SSE encoding remains in the chat service to preserve its Python streaming interface. Several provider-error translations still use Groq-specific exception classes. Chat through the OpenAI-compatible provider retains its existing generic fallback. Alembic autogeneration still needs model metadata and a revision strategy. None of those changes is needed to continue the manual ingestion work.
+
+## Migration inventory
+
+Paths in the table are relative to `backend/app/`. “Export” means the old module still imports and exposes the canonical Python objects, including exception identity.
+
+| Previous file | Canonical file or disposition |
+|---|---|
+| `config.py` | `core/config.py` and new `core/data_config.py`. Export retained. |
+| `schemas/index.py` | `schemas/legal_segment.py`. Export retained. |
+| `models/RetrievalModel.py` | `models/ingestion.py`, moved from the edited working copy including its local imports. |
+| `schemas/policy.py` | `ai_engineering/legal_rag/ingestion_policy.py`. Export retained. Removed duplicate domain types and fixed the broken segment import. |
+| `ai_engineering/legal_rag/reader.py` | `repositories/legal_segments.py`. Export retained. |
+| `ai_engineering/legal_rag/index.py` | `infrastructure/elasticsearch/index.py`. Export retained. |
+| `services/Elasticsearch/connection.py` | `infrastructure/elasticsearch/client.py`. Retired the old package export in `services/Elasticsearch/__init__.py`. |
+| `services/PostgreSQL/connection.py`, `services/Redis/connection.py` | `infrastructure/postgres/connection.py`, `infrastructure/redis/client.py`. |
+| `services/codecraft/connection.py`, `services/groq/connection.py`, `services/freellm_api.py` | `infrastructure/providers/codecraft.py`, `groq.py`, `freellm_api.py`. Removed the two old empty package initializers. |
+| `schemas/agent.py`, `ai_engineering/agent/deps.py` | `ai_engineering/agent/state.py`, `api/dependencies.py`. State export retained. |
+| `ai_engineering/agent/checkpoint.py` | `infrastructure/postgres/checkpoint.py`. Export and initializer command retained. |
+| `ai_engineering/agent/tools/OpenaiTools.py` | `ai_engineering/agent/tools/clock.py` contains the surviving clock tool. |
+| `db/models/User.py`, `db/base.py` | `db/models/user.py` imports the canonical `Base`. Session construction moved into `db/session.py`; `db.base` still supports its existing session and engine imports. |
+| `main.py` | Runtime composition stays here. Root HTTP handlers moved to new `api/system.py`. |
+| `ai_engineering/rag/ingest.py`, `ai_engineering/rag/search.py` | Removed the old PDF chunker/indexer, BGE-M3 encoder and PostgreSQL hybrid search. Removed `backend/tests/test_rag_ingest.py` and the graph's legal-search registration. |
+
+Other modified files in the migration:
+
+- Agent and routes: `graph.py`, `init_checkpoints.py`, `nodes/llm.py`, `nodes/summarize.py`, `prompts/prompt_template.yaml`, `api/v1/chatbot.py`, `api/v1/health.py`.
+- Commands under `backend/scripts/`: `audit_legal_dataset.py`, `audit_metadata_by_kind.py`, `check_elasticsearch.py`, `init_legal_index.py`, `profile_corpus.py`, `test_analyzers.py`, `test_legal_reader.py`, `test_legal_schema.py`.
+- Under `backend/tests/`, updated `test_chat.py`, `test_config.py`, `test_groq.py`, `test_lifespan.py`, `test_postgres_checkpoint.py`, `test_postgres_checkpoint_integration.py`, `test_redis.py`, `test_streaming.py` and `test_summarize.py`. Added `test_legal_ingestion.py` and `test_elasticsearch.py`.
+- Updated root `.gitignore`, `backend/.env.example` and `backend/requirements.txt`. Added this guide and root `AGENTS.md`. The dependency removals are `torch` and `sentence-transformers`, used by the retired retriever. PyMuPDF remains for the bundled PDF extractors. PostgreSQL, Redis, Elasticsearch, ORM, graph and provider dependencies support surviving code. No dependency was added.
+
+### Refactor verification
+
+| Check | Result |
+|---|---|
+| Backend before migration, with live resources disabled | 36 discovered. 18 passed, 16 errors, one failure, one skipped. Stale chat mocks, missing settings in a test fixture and Groq health tests entering the PostgreSQL lifespan accounted for these results. |
+| Backend after migration, with an external-connection guard | 49 discovered. 48 passed, one opt-in PostgreSQL persistence test skipped. Isolated lifespan, checkpoint cleanup, conversation isolation, SSE and the clock-tool round trip were exercised. |
+| HTTP and Elasticsearch definitions | Canonically serialized OpenAPI and the full mappings/settings matched their pre-migration SHA-256 fingerprints. The frontend stream test command passed before and after. |
+| Legal pipeline | AST comparisons matched for both schemas, both domain types, the reader, exception, script detector and policy functions. The reader validated 1,000 real segments. The schema check, reader report, both audits, generic inspector and profiler also ran against temporary input with no server credentials. |
+| Imports and persistence | All 54 application and script modules imported with connection and engine construction guarded. Static internal imports admitted a topological ordering. The ORM user model and lazy session factory passed an in-memory SQLite write/read check. |
+| Live services | No live index creation, migration or database write was part of verification. Provider availability, Elasticsearch tokenization on a live server and PostgreSQL checkpoint durability against a deployed database remain unverified. |

@@ -5,7 +5,7 @@ This is separate from Alembic migrations for your application's ORM tables.
 """
 import asyncio
 
-from app.ai_engineering.agent.checkpoint import postgres_checkpointer
+from app.infrastructure.postgres.checkpoint import postgres_checkpointer
 
 
 async def main() -> None:

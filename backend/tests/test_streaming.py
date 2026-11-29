@@ -11,7 +11,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import SecretStr
 
 from app.ai_engineering.agent.graph import build_graph
-from app.config import settings
+from app.core.config import settings
 from app.main import app
 from app.services.chat import stream_chat
 
@@ -25,8 +25,8 @@ class StreamingTests(unittest.IsolatedAsyncioTestCase):
     async def test_streams_individual_chunks_and_saves_history(self):
         graph = build_graph(InMemorySaver())
         text = 'Hello\n"world" 🌍'
-        with patch.object(settings, 'GROQ_API_KEY', SecretStr('test-key')):
-            with patch('app.ai_engineering.agent.nodes.llm.ChatGroq') as factory:
+        with patch.object(settings, 'FREELLMAPI_API_KEY', SecretStr('test-key')):
+            with patch('app.ai_engineering.agent.nodes.llm.ChatOpenAI') as factory:
                 factory.return_value.bind_tools.return_value = FakeListChatModel(responses=[text])
                 frames = [frame async for frame in stream_chat(graph, 'Hi', 'stream-test')]
         chunks = events(''.join(frames))
@@ -62,13 +62,13 @@ class StreamingTests(unittest.IsolatedAsyncioTestCase):
     async def test_stream_endpoint_headers_validation_and_missing_key(self):
         app.state.graph = build_graph(InMemorySaver())
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://test') as client:
-            with patch.object(settings, 'GROQ_API_KEY', None):
+            with patch.object(settings, 'FREELLMAPI_API_KEY', SecretStr('')):
                 response = await client.post('/v1/chat/stream', json={'message': 'Hi'})
                 self.assertEqual(response.status_code, 503)
             response = await client.post('/v1/chat/stream', json={'message': '   '})
             self.assertEqual(response.status_code, 422)
-            with patch.object(settings, 'GROQ_API_KEY', SecretStr('test-key')):
-                with patch('app.ai_engineering.agent.nodes.llm.ChatGroq') as factory:
+            with patch.object(settings, 'FREELLMAPI_API_KEY', SecretStr('test-key')):
+                with patch('app.ai_engineering.agent.nodes.llm.ChatOpenAI') as factory:
                     factory.return_value.bind_tools.return_value = FakeListChatModel(responses=['OK'])
                     response = await client.post('/v1/chat/stream', json={'message': 'Hi'})
             self.assertEqual(response.status_code, 200)

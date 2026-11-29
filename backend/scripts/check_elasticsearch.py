@@ -1,6 +1,6 @@
 import asyncio
 
-from app.services.Elasticsearch.connection import (
+from app.infrastructure.elasticsearch.client import (
     create_elasticsearch_client,
 )
 

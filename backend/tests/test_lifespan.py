@@ -1,12 +1,31 @@
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
+from langgraph.checkpoint.memory import InMemorySaver
 
 from app.main import lifespan
 
 
 class LifespanTests(unittest.IsolatedAsyncioTestCase):
+    async def test_real_graph_with_isolated_resources(self):
+        @asynccontextmanager
+        async def offline_checkpointer(*, setup):
+            self.assertTrue(setup)
+            yield InMemorySaver()
+
+        application = FastAPI()
+        client = AsyncMock()
+        with patch("app.main.postgres_checkpointer", offline_checkpointer), patch(
+                "app.main.create_elasticsearch_client", return_value=client):
+            async with lifespan(application):
+                self.assertIs(application.state.elasticsearch, client)
+                self.assertIn("llm", application.state.graph.nodes)
+            client.close.assert_awaited_once()
+
+
     async def test_initializes_checkpoints_before_building_graph(self):
         application = FastAPI()
         context = MagicMock()

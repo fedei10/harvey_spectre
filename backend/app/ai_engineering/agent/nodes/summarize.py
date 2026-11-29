@@ -7,8 +7,8 @@ from langchain_core.messages import (
 )
 from langchain_openai import ChatOpenAI
 
-from app.config import settings
-from app.schemas.agent import AgentState
+from app.core.config import settings
+from app.ai_engineering.agent.state import AgentState
 
 logger = logging.getLogger(__name__)
 

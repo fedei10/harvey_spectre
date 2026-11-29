@@ -1,6 +1,6 @@
 import httpx
 
-from app.config import settings
+from app.core.config import settings
 
 
 async def get_available_models() -> list[dict[str, str]]:

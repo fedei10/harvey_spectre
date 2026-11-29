@@ -1,14 +1,7 @@
-
 from collections import Counter
-from pathlib import Path
 
-from app.ai_engineering.legal_rag.reader import iter_legal_segments
-
-
-DATASET_PATH = Path(
-    "/mnt/fedei/linux/project/dataset2/"
-    "segments_fr_clean.jsonl"
-)
+from app.core.data_config import DatasetSettings
+from app.repositories.legal_segments import iter_legal_segments
 
 
 def main():
@@ -19,7 +12,7 @@ def main():
     count = 0
 
     for segment in iter_legal_segments(
-        DATASET_PATH,
+        DatasetSettings().LEGAL_DATASET_PATH,
         limit=1000,
     ):
         count += 1

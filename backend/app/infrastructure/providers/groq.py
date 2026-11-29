@@ -3,7 +3,7 @@
 from groq import Groq, APIError
 from pydantic import SecretStr
 
-from app.config import settings
+from app.core.config import settings
 
 
 def test_groq_connection() -> str:

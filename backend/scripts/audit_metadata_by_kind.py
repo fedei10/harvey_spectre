@@ -1,15 +1,8 @@
-
 import re
 from collections import Counter, defaultdict
-from pathlib import Path
 
-from app.ai_engineering.legal_rag.reader import iter_legal_segments
-
-
-DATASET_PATH = Path(
-    "/mnt/fedei/linux/project/dataset2/"
-    "segments_fr_clean.jsonl"
-)
+from app.core.data_config import DatasetSettings
+from app.repositories.legal_segments import iter_legal_segments
 
 OPTIONAL_FIELDS = [
     "title",
@@ -49,7 +42,7 @@ def main():
 
     print("Starting metadata audit...\n")
 
-    for segment in iter_legal_segments(DATASET_PATH):
+    for segment in iter_legal_segments(DatasetSettings().LEGAL_DATASET_PATH):
 
         group = (segment.corpus, segment.kind)
 

@@ -1,5 +1,5 @@
 import psycopg2
-from app.config import settings
+from app.core.config import settings
 
 def get_postgres_connection():
     return psycopg2.connect(

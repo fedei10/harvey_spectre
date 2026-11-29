@@ -4,7 +4,7 @@ import logging
 from openai import OpenAI, OpenAIError
 from pydantic import SecretStr
 
-from app.config import settings
+from app.core.config import settings
 
 
 logger = logging.getLogger(__name__)
