@@ -19,12 +19,12 @@ import {
   PromptInputBody,
   PromptInputButton,
   PromptInputFooter,
-  PromptInputProvider,
   PromptInputSubmit,
   PromptInputTextarea,
   PromptInputTools,
-  usePromptInputController,
 } from "@/components/ai-elements/prompt-input"
+
+import { useLanguage } from "@/lib/use-language"
 
 type Model = { id: string; name?: string; provider?: string }
 
@@ -53,55 +53,69 @@ export function PromptForm({
   onSubmit: (text: string, model?: string) => void
   onStop: () => void
 }) {
+  const { t } = useLanguage()
   const [model, setModel] = React.useState<Model>()
+  const [draft, setDraft] = React.useState("")
 
   return (
-    <PromptInputProvider>
-      <PromptInput
-        className="prompt-surface"
-        aria-label="Chat message"
-        onSubmit={({ text }) => {
-          // Throwing keeps the draft in the textarea instead of clearing it.
-          if (status !== "ready" || !text.trim())
-            throw new Error("Not ready to send")
-          onSubmit(text.trim(), model?.id)
-        }}
-      >
-        <PromptInputBody>
-          <PromptInputTextarea
-            placeholder="Ask Harvey anything…"
-            aria-label="Message Harvey"
-            className="max-h-48 min-h-20 px-5 pt-4"
-          />
-        </PromptInputBody>
-        <PromptInputFooter className="px-3 pb-3">
-          <PromptInputTools>
-            <ModelPicker model={model} onSelect={setModel} />
-            <span className="hidden text-[11px] text-muted-foreground sm:inline">
-              Shift + Enter for a new line
-            </span>
-          </PromptInputTools>
-          <SubmitButton status={status} onStop={onStop} />
-        </PromptInputFooter>
-      </PromptInput>
-    </PromptInputProvider>
+    <PromptInput
+      className="prompt-surface"
+      aria-label={t("Message", "الرسالة")}
+      onSubmit={({ text }) => {
+        // Throwing keeps the draft in the textarea instead of clearing it.
+        if (status !== "ready" || !text.trim())
+          throw new Error("Not ready to send")
+        onSubmit(text.trim(), model?.id)
+        setDraft("")
+      }}
+    >
+      <PromptInputBody>
+        <PromptInputTextarea
+          placeholder={t(
+            "Posez une question sur le droit tunisien…",
+            "اطرح سؤالاً حول القانون التونسي…"
+          )}
+          aria-label={t("Message à 9anounji", "رسالة إلى قانونجي")}
+          className="max-h-48 min-h-12 px-5 pt-4"
+          value={draft}
+          onChange={(event) => setDraft(event.currentTarget.value)}
+        />
+      </PromptInputBody>
+      <PromptInputFooter className="px-3 pb-3">
+        <PromptInputTools>
+          <ModelPicker model={model} onSelect={setModel} />
+          <span className="hidden text-[11px] text-muted-foreground sm:inline">
+            {t("Maj + Entrée pour un saut de ligne", "Shift + Enter لسطر جديد")}
+          </span>
+        </PromptInputTools>
+        <SubmitButton
+          status={status}
+          onStop={onStop}
+          canSend={Boolean(draft.trim())}
+        />
+      </PromptInputFooter>
+    </PromptInput>
   )
 }
 
 function SubmitButton({
   status,
   onStop,
+  canSend,
 }: {
   status: Status
   onStop: () => void
+  canSend: boolean
 }) {
-  const { textInput } = usePromptInputController()
+  const { t } = useLanguage()
   return (
     <PromptInputSubmit
       status={status}
       onStop={onStop}
-      aria-label={status === "ready" ? "Send message" : "Stop generating"}
-      disabled={status === "ready" && !textInput.value.trim()}
+      aria-label={
+        status === "ready" ? t("Envoyer", "إرسال") : t("Arrêter", "إيقاف")
+      }
+      disabled={status === "ready" && !canSend}
     />
   )
 }
@@ -113,6 +127,7 @@ function ModelPicker({
   model?: Model
   onSelect: (model?: Model) => void
 }) {
+  const { t } = useLanguage()
   const [open, setOpen] = React.useState(false)
   const [models, setModels] = React.useState<Model[]>([])
   const [catalogStatus, setCatalogStatus] = React.useState<
@@ -186,32 +201,39 @@ function ModelPicker({
   return (
     <ModelSelector open={open} onOpenChange={setOpen}>
       <ModelSelectorTrigger
-        aria-label={`Choose a model. Current model: ${model?.name || model?.id || "Default"}`}
+        aria-label={t("Choisir un modèle", "اختر نموذجاً")}
         render={<PromptInputButton size="sm" className="max-w-48 gap-1.5" />}
       >
         <CpuIcon aria-hidden="true" data-icon="inline-start" />
         <span className="truncate">
-          {model?.name || model?.id || "Default"}
+          {model?.name || model?.id || t("Par défaut", "تلقائي")}
         </span>
         <ChevronDownIcon aria-hidden="true" data-icon="inline-end" />
       </ModelSelectorTrigger>
-      <ModelSelectorContent title="Choose a model" className="sm:max-w-lg">
+      <ModelSelectorContent
+        title={t("Choisir un modèle", "اختر نموذجاً")}
+        className="sm:max-w-lg"
+      >
         <div className="px-4 pt-4 pr-12 pb-2">
-          <h2 className="text-sm font-semibold">Choose a model</h2>
+          <h2 className="text-sm font-semibold">
+            {t("Choisir un modèle", "اختر نموذجاً")}
+          </h2>
         </div>
         <ModelSelectorInput
-          placeholder="Search models or providers…"
-          aria-label="Search models or providers"
+          placeholder={t("Rechercher un modèle…", "ابحث عن نموذج…")}
+          aria-label={t("Rechercher un modèle", "البحث عن نموذج")}
           autoFocus
         />
         <ModelSelectorList
           className="max-h-[min(25rem,50dvh)] px-2 pb-2"
-          label="Available models"
+          label={t("Modèles disponibles", "النماذج المتاحة")}
         >
           {catalogStatus === "ready" && (
-            <ModelSelectorEmpty>No matching models</ModelSelectorEmpty>
+            <ModelSelectorEmpty>
+              {t("Aucun modèle", "لا يوجد نموذج مطابق")}
+            </ModelSelectorEmpty>
           )}
-          <ModelSelectorGroup heading="Routing">
+          <ModelSelectorGroup heading={t("Routage", "التوجيه")}>
             <ModelSelectorItem
               value="Use backend default"
               keywords={["default", "routing"]}
@@ -221,9 +243,11 @@ function ModelPicker({
             >
               <RouteIcon aria-hidden="true" />
               <div className="flex min-w-0 flex-1 flex-col">
-                <ModelSelectorName>Default</ModelSelectorName>
+                <ModelSelectorName>
+                  {t("Par défaut", "تلقائي")}
+                </ModelSelectorName>
                 <span className="text-xs text-muted-foreground">
-                  Use the backend’s configured model
+                  {t("Utiliser le modèle configuré", "استخدم النموذج المضبوط")}
                 </span>
               </div>
             </ModelSelectorItem>
@@ -239,19 +263,19 @@ function ModelPicker({
         </ModelSelectorList>
         {catalogStatus === "loading" && (
           <p role="status" className="px-4 py-3 text-sm text-muted-foreground">
-            Loading FreeLLM models…
+            {t("Chargement des modèles…", "جارٍ تحميل النماذج…")}
           </p>
         )}
         {catalogStatus === "error" && (
           <div className="flex items-center justify-between gap-2 px-4 py-2">
             <p role="status" className="text-sm text-muted-foreground">
-              Could not load FreeLLM models
+              {t("Modèles indisponibles", "النماذج غير متاحة")}
             </p>
             <PromptInputButton
               size="sm"
               onClick={() => setRetry((previous) => previous + 1)}
             >
-              Retry
+              {t("Réessayer", "إعادة المحاولة")}
             </PromptInputButton>
           </div>
         )}

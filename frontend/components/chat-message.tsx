@@ -25,13 +25,20 @@ import {
 } from "@/components/ai-elements/tool"
 import { type ChatMessage as BackendMessage } from "@/lib/chat-stream"
 
+import { Mascot } from "./brand"
+import { useLanguage } from "@/lib/use-language"
+import { messageSources, type ChatSource } from "@/lib/chat-sources"
+
 export function ChatMessage({
+  onRead,
   message,
   isStreaming = false,
 }: {
   message: BackendMessage
+  onRead: (source: ChatSource) => void
   isStreaming?: boolean
 }) {
+  const { t } = useLanguage()
   if (message.role === "user")
     return (
       <Message from="user">
@@ -43,27 +50,21 @@ export function ChatMessage({
   return (
     <Message from="assistant" className="max-w-full">
       <div className="flex items-center gap-2 text-sm font-medium">
-        <span
-          aria-hidden="true"
-          className="flex size-7 items-center justify-center rounded-lg bg-primary font-serif text-primary-foreground"
-        >
-          h.
-        </span>
-        Harvey
+        <Mascot size={30} /> 9anounji
         <span className="ml-auto flex items-center gap-1 text-xs font-normal text-muted-foreground">
           {isStreaming ? (
             <Shimmer as="span" duration={1.5}>
-              Writing…
+              {t("Rédaction…", "جارٍ التحرير…")}
             </Shimmer>
           ) : message.state === "stopped" ? (
             <>
               <CircleStopIcon className="size-3" />
-              Stopped
+              {t("Interrompu", "متوقّف")}
             </>
           ) : message.state === "error" ? (
             <>
               <TriangleAlertIcon className="size-3" />
-              Incomplete
+              {t("Incomplet", "غير مكتمل")}
             </>
           ) : null}
         </span>
@@ -73,7 +74,13 @@ export function ChatMessage({
           <ToolHeader
             type="dynamic-tool"
             toolName={activity.name}
-            title={toolTitle(activity.name)}
+            title={
+              activity.name === "web_search"
+                ? t("Recherche sur le web", "بحث على الويب")
+                : activity.name === "search_legal_documents"
+                  ? t("Recherche dans les textes", "بحث في النصوص")
+                  : activity.name
+            }
             state={
               activity.state === "running"
                 ? "input-available"
@@ -84,10 +91,7 @@ export function ChatMessage({
           />
           <ToolContent>
             <ToolInput input={activity.input} />
-            <ToolOutput
-              output={activity.output}
-              errorText={activity.error}
-            />
+            <ToolOutput output={activity.output} errorText={activity.error} />
           </ToolContent>
         </Tool>
       ))}
@@ -98,18 +102,23 @@ export function ChatMessage({
           </MessageResponse>
         </MessageContent>
       )}
+      {messageSources(message).map((s) => (
+        <button
+          className="citation-button"
+          key={s.id}
+          onClick={() => onRead(s)}
+        >
+          <span aria-hidden="true">↗ </span>
+          <bdi>{s.title}</bdi>
+        </button>
+      ))}
       {!isStreaming && message.text && <CopyAction text={message.text} />}
     </Message>
   )
 }
 
-function toolTitle(name: string) {
-  if (name === "web_search") return "Searching the web"
-  if (name === "search_legal_documents") return "Searching legal sources"
-  return name.replaceAll("_", " ")
-}
-
 function CopyAction({ text }: { text: string }) {
+  const { t } = useLanguage()
   const [copied, setCopied] = React.useState(false)
 
   React.useEffect(() => {
@@ -121,7 +130,7 @@ function CopyAction({ text }: { text: string }) {
   return (
     <MessageActions>
       <MessageAction
-        tooltip={copied ? "Copied" : "Copy"}
+        tooltip={copied ? t("Copié", "تم النسخ") : t("Copier", "نسخ")}
         onClick={() => {
           navigator.clipboard
             .writeText(text)

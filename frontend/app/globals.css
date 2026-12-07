@@ -132,12 +132,20 @@
   * {
     @apply border-border outline-ring/50;
   }
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-font-smoothing: antialiased;
+  }
   body {
     position: relative;
     @apply bg-background text-foreground;
   }
   html {
     @apply font-sans;
+    font-optical-sizing: auto;
+  }
+  ::selection {
+    background: color-mix(in oklch, var(--primary) 22%, transparent);
   }
 }
 
@@ -177,8 +185,24 @@
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+    animation: none !important;
+    transition-property:
+      opacity, color, background-color, border-color, outline-color !important;
+    transition-duration: 0.15s !important;
+    transition-timing-function: ease !important;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  [class*="backdrop-blur"],
+  [style*="backdrop-filter"] {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
+@media (prefers-contrast: more) {
+  :root {
+    --border: currentColor;
   }
 }
 

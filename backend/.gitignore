@@ -7,6 +7,8 @@
 # Python virtual environments and bytecode.
 venv/
 .venv/
+venv.*/
+.venv.*/
 env/
 __pycache__/
 *.py[cod]
@@ -40,3 +42,27 @@ dist/
 *.sqlite3-journal
 checkpoints.db
 checkpoints.db-*
+
+# Generated retrieval-evaluation artifacts (produced by scripts/).
+evaluation/
+
+# Generated corpus/dataset profiling reports.
+dataset_profile.json
+full_corpus_profile.json
+*_profile.json
+
+# Generated knowledge-graph output.
+graphify-out/
+
+# Local logs.
+*.log
+logs/
+
+# Editor and operating-system files.
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db

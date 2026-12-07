@@ -1,5 +1,8 @@
 
-from langchain_core.tools import BaseTool, tool
+import logging
+
+from elasticsearch import ConnectionError, ConnectionTimeout, NotFoundError
+from langchain_core.tools import BaseTool, ToolException, tool
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -10,6 +13,8 @@ from app.ai_engineering.legal_rag.retrieval import (
 from app.ai_engineering.legal_rag.context_builder import (
     build_legal_context,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class LegalSearchInput(BaseModel):
@@ -74,11 +79,13 @@ def create_legal_search_tool(
         current legal validity.
         """
 
-        hits = await retriever.search(
-            query=query,
-            top_k=top_k,
-        )
+        try:
+            hits = await retriever.search(query=query, top_k=top_k)
+        except (ConnectionError, ConnectionTimeout, NotFoundError) as exc:
+            logger.warning("Legal search unavailable (%s)", type(exc).__name__)
+            raise ToolException("The indexed legal sources are currently unavailable.") from exc
 
         return build_legal_context(hits)
 
+    search_legal_documents.handle_tool_error = True
     return search_legal_documents

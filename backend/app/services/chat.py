@@ -3,7 +3,12 @@ import logging
 from collections.abc import AsyncIterator
 from uuid import uuid4
 
-from langchain_core.messages import AIMessageChunk, HumanMessage, ToolMessage
+from langchain_core.messages import (
+    AIMessage,
+    AIMessageChunk,
+    HumanMessage,
+    ToolMessage,
+)
 
 from app.services.chat_errors import chat_error
 
@@ -69,46 +74,69 @@ async def stream_chat(
     yield _event({"type": "start", "message_id": str(uuid4()),
                   "conversation_id": conversation_id})
     has_text = False
+    active_tools: dict[str, str] = {}
     try:
-        async for event in graph.astream_events(
+        async for mode, data in graph.astream(
             {"messages": [HumanMessage(content=message)], "model": model},
             _config(conversation_id, user_id),
-            version="v2",
+            stream_mode=["messages", "updates"],
         ):
-            event_type = event.get("event")
-            meta = event.get("metadata", {})
-            data = event.get("data", {})
-            if (
-                event_type == "on_chat_model_stream"
-                and meta.get("langgraph_node") == "llm"
-            ):
-                chunk = data.get("chunk")
-                if not isinstance(chunk, AIMessageChunk):
+            if mode == "messages":
+                chunk, meta = data
+                if not (
+                    isinstance(chunk, AIMessageChunk)
+                    and meta.get("langgraph_node") == "llm"
+                ):
                     continue
                 text = chunk.text
                 if text:
                     has_text = True
                     yield _event({"type": "delta", "text": text})
-            elif event_type == "on_tool_start":
-                yield _event({
-                    "type": "tool_start",
-                    "call_id": str(event["run_id"]),
-                    "name": str(event.get("name", "tool")),
-                    "input": _tool_output(data.get("input")),
-                })
-            elif event_type in {"on_tool_end", "on_tool_error"}:
-                error = data.get("error")
+                continue
+
+            if mode != "updates" or not isinstance(data, dict):
+                continue
+
+            for message in data.get("llm", {}).get("messages", []):
+                if not isinstance(message, AIMessage):
+                    continue
+                for call in message.tool_calls:
+                    call_id = str(call["id"])
+                    name = str(call["name"])
+                    active_tools[call_id] = name
+                    yield _event({
+                        "type": "tool_start",
+                        "call_id": call_id,
+                        "name": name,
+                        "input": _tool_output(call.get("args", {})),
+                    })
+
+            for message in data.get("tools", {}).get("messages", []):
+                if not isinstance(message, ToolMessage):
+                    continue
+                call_id = str(message.tool_call_id)
+                name = message.name or active_tools.get(call_id, "tool")
+                failed = message.status == "error"
                 yield _event({
                     "type": "tool_result",
-                    "call_id": str(event["run_id"]),
-                    "name": str(event.get("name", "tool")),
-                    "output": _tool_output(data.get("output")),
-                    "error": str(error) if error is not None else None,
+                    "call_id": call_id,
+                    "name": name,
+                    "output": None if failed else _tool_output(message),
+                    "error": message.text if failed else None,
                 })
+                active_tools.pop(call_id, None)
         if not has_text:
             raise ValueError("The model returned an empty chat response.")
     except Exception as exc:
         logger.warning("Streaming chat failed (%s)", type(exc).__name__)
         _, detail = chat_error(exc)
+        for call_id, name in active_tools.items():
+            yield _event({
+                "type": "tool_result",
+                "call_id": call_id,
+                "name": name,
+                "output": None,
+                "error": detail,
+            })
         yield _event({"type": "error", "message": detail})
     yield _event({"type": "done"})

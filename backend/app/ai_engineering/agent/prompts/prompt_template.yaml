@@ -41,6 +41,11 @@ system_prompt: |
 
   Do not repeatedly execute the same unsuccessful search.
 
+  If the legal index is unavailable or a focused search still
+  yields no relevant evidence, use web_search to look for
+  official Tunisian sources. If neither tool supplies relevant
+  evidence, explain what you could not verify.
+
   GROUNDING
 
   Base legal claims on relevant retrieved evidence.

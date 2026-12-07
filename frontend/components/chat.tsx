@@ -1,14 +1,12 @@
 "use client"
-
+import { useEffect, useRef, useState } from "react"
 import {
   AssistantRuntimeProvider,
   ThreadPrimitive,
   useExternalStoreRuntime,
   type ThreadMessageLike,
 } from "@assistant-ui/react"
-import type { UIMessage } from "ai"
-import { XIcon } from "lucide-react"
-
+import { BookOpen, X } from "lucide-react"
 import {
   Conversation,
   ConversationContent,
@@ -16,147 +14,179 @@ import {
   ConversationEmptyState,
   ConversationScrollButton,
 } from "@/components/ai-elements/conversation"
-import { Shimmer } from "@/components/ai-elements/shimmer"
-import { ChatMessage } from "@/components/chat-message"
-import { PromptForm } from "@/components/prompt-form"
-import { Suggestions } from "@/components/suggestions"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Button } from "@/components/ui/button"
+import { ChatMessage } from "./chat-message"
+import { PromptForm } from "./prompt-form"
+import { Suggestions } from "./suggestions"
+import { Mascot } from "./brand"
+import { SourceReader, SourcesPanel } from "./sources-panel"
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "./ui/dialog"
 import { useBackendChat } from "@/hooks/use-backend-chat"
+import { useLanguage } from "@/lib/use-language"
+import { messageSources, type ChatSource } from "@/lib/chat-sources"
 import type { ChatMessage as BackendMessage } from "@/lib/chat-stream"
 
-const toUIMessage = (message: BackendMessage): UIMessage => ({
-  id: message.id,
-  role: message.role,
-  parts: [{ type: "text", text: message.text }],
-  metadata: message.state,
-})
-
-function formatForDownload(message: UIMessage) {
-  const text = message.parts
-    .map((part) => (part.type === "text" ? part.text : ""))
-    .join("")
-  const incomplete =
-    message.metadata === "stopped" || message.metadata === "error"
-  return `## ${message.role === "user" ? "You" : "Harvey"}\n\n${text}${incomplete ? "\n\n_Response incomplete._" : ""}`
-}
-
-function toThreadMessage(message: BackendMessage): ThreadMessageLike {
+function toThreadMessage(m: BackendMessage): ThreadMessageLike {
   return {
-    id: message.id,
-    role: message.role,
-    content: message.text,
-    metadata: { custom: { state: message.state } },
+    id: m.id,
+    role: m.role,
+    content: m.text,
+    metadata: { custom: { state: m.state } },
   }
 }
-
-export function Chat({ onSend }: { onSend: (message: string) => void }) {
+export function Chat({
+  onSend,
+  initialQuery,
+}: {
+  onSend: (text: string) => void
+  initialQuery?: string
+}) {
+  const { t } = useLanguage()
   const { messages, sendMessage, status, stop, error, clearError } =
     useBackendChat()
-
-  const isBusy = status !== "ready"
-  const messagesById = new Map(messages.map((message) => [message.id, message]))
+  const busy = status !== "ready"
+  const [selected, setSelected] = useState<ChatSource | null>(null)
+  const [mobileSources, setMobileSources] = useState(false)
   const send = (text: string, model?: string) => {
-    if (isBusy || !text.trim()) return
+    if (busy || !text.trim()) return
     onSend(text)
     return sendMessage(text, model)
   }
+  const sendRef = useRef(send)
+  const sentQuery = useRef(false)
+  useEffect(() => {
+    sendRef.current = send
+  })
+  useEffect(() => {
+    if (!initialQuery?.trim() || sentQuery.current) return
+    const id = window.setTimeout(() => {
+      sentQuery.current = true
+      sendRef.current(initialQuery)
+    }, 400)
+    return () => window.clearTimeout(id)
+  }, [initialQuery])
   const runtime = useExternalStoreRuntime({
     messages,
     convertMessage: toThreadMessage,
-    isRunning: isBusy,
+    isRunning: busy,
     onCancel: async () => stop(),
     onNew: async ({ content }) => {
       await send(
-        content
-          .flatMap((part) => (part.type === "text" ? [part.text] : []))
-          .join("")
+        content.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("")
       )
     },
   })
-
+  const sources = [
+    ...new Map(messages.flatMap(messageSources).map((s) => [s.id, s])).values(),
+  ]
+  const onRead = (s: ChatSource) => {
+    setMobileSources(false)
+    setSelected(s)
+  }
+  const panel = <SourcesPanel sources={sources} onRead={onRead} />
+  const items = new Map(messages.map((m) => [m.id, m]))
   return (
     <AssistantRuntimeProvider runtime={runtime}>
-      <ThreadPrimitive.Root className="mx-auto flex min-h-0 w-full flex-1 flex-col">
-        <Conversation className="chat-thread min-h-0">
-          <ConversationContent className="chat-column py-6 sm:py-8">
-            <ThreadPrimitive.Empty>
-              <ConversationEmptyState className="chat-welcome min-h-[clamp(18rem,49svh,32rem)] gap-5">
-                <span
-                  aria-hidden="true"
-                  className="grid size-12 place-items-center rounded-2xl bg-primary font-serif text-2xl text-primary-foreground"
-                >
-                  h.
-                </span>
-                <h2 className="chat-welcome-title">
-                  Big thoughts.
-                  <br />
-                  <span className="text-primary">Clear next steps.</span>
-                </h2>
-                <p className="chat-welcome-description text-muted-foreground">
-                  Ask a question, work through an idea, or start a draft.
+      <section className="chat-center">
+        <header className="chat-top">
+          <div>
+            <h1>{t("Agent juridique IA", "مساعد قانوني بالذكاء الاصطناعي")}</h1>
+            <p>
+              {t(
+                "Corpus juridique · Recherche web · Réponses sourcées",
+                "بحث في النصوص القانونية وعلى الويب · إجابات موثّقة"
+              )}
+            </p>
+          </div>
+          <div className="mobile-sources">
+            <Dialog open={mobileSources} onOpenChange={setMobileSources}>
+              <DialogTrigger className="btn outline">
+                <BookOpen />
+                {t("Sources", "المصادر")} ({sources.length})
+              </DialogTrigger>
+              <DialogContent className="max-h-[80dvh] overflow-auto">
+                <DialogTitle className="sr-only">
+                  {t("Sources", "المصادر")}
+                </DialogTitle>
+                {panel}
+              </DialogContent>
+            </Dialog>
+          </div>
+        </header>
+        <ThreadPrimitive.Root className="flex min-h-0 flex-1 flex-col">
+          <Conversation className="chat-thread min-h-0">
+            <ConversationContent className="chat-column">
+              <ThreadPrimitive.Empty>
+                <ConversationEmptyState className="welcome">
+                  <Mascot size={62} />
+                  <h2>{t("Quelle est votre question ?", "ما هو سؤالك؟")}</h2>
+                  <p>
+                    {t(
+                      "Recherchez un texte, un article ou une référence du JORT.",
+                      "ابحث عن نص أو فصل أو مرجع في الرائد الرسمي."
+                    )}
+                  </p>
+                  <Suggestions disabled={busy} onSelect={send} />
+                </ConversationEmptyState>
+              </ThreadPrimitive.Empty>
+              <ThreadPrimitive.Messages>
+                {({ message }) => {
+                  const m = items.get(message.id)
+                  return m ? (
+                    <ChatMessage
+                      message={m}
+                      isStreaming={m.state === "writing"}
+                      onRead={onRead}
+                    />
+                  ) : null
+                }}
+              </ThreadPrimitive.Messages>
+              {status === "submitted" && (
+                <p className="research-status" role="status">
+                  {t("9anounji prépare sa réponse…", "قانونجي يعدّ الإجابة…")}
                 </p>
-                <Suggestions disabled={isBusy} onSelect={send} />
-              </ConversationEmptyState>
-            </ThreadPrimitive.Empty>
-            <ThreadPrimitive.Messages>
-              {({ message }) => {
-                const item = messagesById.get(message.id)
-                return item ? (
-                  <ChatMessage
-                    message={item}
-                    isStreaming={item.state === "writing"}
-                  />
-                ) : null
-              }}
-            </ThreadPrimitive.Messages>
-            {status === "submitted" && (
-              <div className="flex items-center gap-2 text-sm" role="status">
-                <span
-                  aria-hidden="true"
-                  className="flex size-7 items-center justify-center rounded-lg bg-primary font-serif text-primary-foreground"
-                >
-                  h.
-                </span>
-                <Shimmer as="span">Harvey is thinking…</Shimmer>
+              )}
+            </ConversationContent>
+            {messages.length > 0 && (
+              <ConversationDownload
+                messages={messages.map((m) => ({
+                  id: m.id,
+                  role: m.role,
+                  parts: [{ type: "text", text: m.text }],
+                  metadata: m.state,
+                }))}
+                formatMessage={(m) =>
+                  `## ${m.role === "user" ? t("Vous", "أنت") : "9anounji"}\n\n${m.parts.map((p) => (p.type === "text" ? p.text : "")).join("")}${["stopped", "error"].includes(String(m.metadata)) ? "\n\n" + t("Réponse incomplète.", "إجابة غير مكتملة.") : ""}`
+                }
+                filename="9anounji.md"
+                aria-label={t("Télécharger la discussion", "تنزيل المحادثة")}
+                disabled={busy}
+              />
+            )}
+            <ConversationScrollButton
+              aria-label={t("Dernier message", "آخر رسالة")}
+            />
+          </Conversation>
+          <div className="composer-wrap">
+            {error && (
+              <div role="alert" className="chat-error">
+                {error.message}
+                <button onClick={clearError} aria-label={t("Fermer", "إغلاق")}>
+                  <X size={16} />
+                </button>
               </div>
             )}
-          </ConversationContent>
-          {messages.length > 0 && (
-            <ConversationDownload
-              messages={messages.map(toUIMessage)}
-              formatMessage={formatForDownload}
-              filename="harvey-conversation.md"
-              aria-label="Download conversation"
-              disabled={isBusy}
-            />
-          )}
-          <ConversationScrollButton aria-label="Scroll to latest message" />
-        </Conversation>
-
-        <div className="chat-column flex shrink-0 flex-col gap-3 pt-3 pb-4 sm:pb-6">
-          {error && (
-            <Alert variant="destructive">
-              <AlertTitle className="flex items-center justify-between gap-2">
-                Couldn’t finish this response
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label="Dismiss error"
-                  onClick={clearError}
-                >
-                  <XIcon />
-                </Button>
-              </AlertTitle>
-              <AlertDescription>{error.message}</AlertDescription>
-            </Alert>
-          )}
-          <PromptForm status={status} onSubmit={send} onStop={stop} />
-          <p className="text-center text-[11px] text-muted-foreground">
-            Harvey can make mistakes. Check important details.
-          </p>
-        </div>
-      </ThreadPrimitive.Root>
+            <PromptForm status={status} onSubmit={send} onStop={stop} />
+            <small>
+              {t(
+                "Vérifiez les références dans les publications officielles.",
+                "تحقّق من المراجع في المنشورات الرسمية."
+              )}
+            </small>
+          </div>
+        </ThreadPrimitive.Root>
+      </section>
+      <aside className="source-panel">{panel}</aside>
+      <SourceReader source={selected} onClose={() => setSelected(null)} />
     </AssistantRuntimeProvider>
   )
 }

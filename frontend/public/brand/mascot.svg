@@ -1,0 +1,15 @@
+<svg width="192" height="192" viewBox="0 0 192 192" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M47 59C45 69 44 83 47 96C50 119 70 133 96 133C122 133 142 119 145 96C148 83 147 69 145 59C120 44 72 44 47 59Z" fill="#F5B77E" stroke-width="5" stroke-linejoin="round" stroke="#263448"/>
+<path d="M65 81C70.3333 73.6667 75.6667 73.6667 81 81M111 81C116.333 73.6667 121.667 73.6667 127 81" stroke-width="4.5" stroke-linecap="round" stroke="#263448"/>
+<path d="M61 94.5C64.3137 94.5 67 92.933 67 91C67 89.067 64.3137 87.5 61 87.5C57.6863 87.5 55 89.067 55 91C55 92.933 57.6863 94.5 61 94.5Z" fill="#E98775"/>
+<path d="M131 94.5C134.314 94.5 137 92.933 137 91C137 89.067 134.314 87.5 131 87.5C127.686 87.5 125 89.067 125 91C125 92.933 127.686 94.5 131 94.5Z" fill="#E98775"/>
+<path d="M87 90C93 96.6667 99 96.6667 105 90" stroke-width="4" stroke-linecap="round" stroke="#263448"/>
+<path d="M47 58L51 42C53 32 69 27 96 27C123 27 139 32 141 42L145 58C123 69 69 69 47 58Z" fill="#9F233B" stroke-width="5" stroke-linejoin="round" stroke="#263448"/>
+<path d="M51 53C76 62 116 62 141 53" stroke-width="3.5" stroke-linecap="round" stroke="#263448"/>
+<path d="M65 103H135V164H65C61 164 58 161 58 157V110C58 106 61 103 65 103Z" fill="#215CC2" stroke-width="5" stroke-linejoin="round" stroke="#263448"/>
+<path d="M68 105V161" stroke-width="3.5" stroke-linecap="round" stroke="#263448"/>
+<path d="M102 116V148M94 148H110M86 124H118M89 124L83 136H95L89 124ZM115 124L109 136H121L115 124Z" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="#FFF3DA"/>
+<path d="M83 136H95C94 143 84 143 83 136ZM109 136H121C120 143 110 143 109 136Z" fill="#FFF3DA"/>
+<path d="M56 114C49 112 43 117 43 125C43 135 51 143 60 143C65 143 70 140 72 136C74 132 71 128 67 128L59 127C64 126 67 122 65 118C63 114 59 114 56 114Z" fill="#F5B77E" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke="#263448"/>
+<path d="M136 114C143 112 149 117 149 125C149 135 141 143 132 143C127 143 122 140 120 136C118 132 121 128 125 128L133 127C128 126 125 122 127 118C129 114 133 114 136 114Z" fill="#F5B77E" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke="#263448"/>
+</svg>

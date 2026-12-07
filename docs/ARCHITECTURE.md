@@ -22,7 +22,7 @@ flowchart LR
 
 Compose defines Elasticsearch on loopback with a named data volume. The repository supplies a Next.js start command and a FastAPI entry point. The backend Dockerfile is empty. PostgreSQL, Redis and the model endpoint are configured externally. The Neon sample function and the AgentQL/Playwright scaffold do not participate in chat.
 
-The browser uses `/api/chat` and `/api/models`. `proxy.ts` makes Clerk session data available to Next.js. Pages and route handlers enforce access where protected data is used, while `/login`, `/signup`, `/sign-in`, and `/sign-up` remain public. The Next.js routes obtain a session token and use `BACKEND_URL` to reach `POST /v1/chat/stream` and `GET /v1/models`. FastAPI validates that token through the fixed `AUTH_ORIGIN`. FastAPI also supports `POST /v1/chat` for a JSON reply. The streaming route emits `start`, `delta`, optional `error`, and `done` frames. The proxy forwards bytes and cancellation. Existing root and health endpoints retain their paths.
+The browser uses `/api/chat` and `/api/models`. `proxy.ts` makes Clerk session data available to Next.js. Pages and route handlers enforce access where protected data is used, while `/login`, `/signup`, `/sign-in`, and `/sign-up` remain public. The Next.js routes obtain a session token and use `BACKEND_URL` to reach `POST /v1/chat/stream` and `GET /v1/models`. FastAPI validates that token through the fixed `AUTH_ORIGIN`. FastAPI also supports `POST /v1/chat` for a JSON reply. The streaming route emits `start`, `tool_start`, `tool_result`, `delta`, optional `error`, and `done` frames. The UI renders tool inputs and results with AI Elements while the final answer continues streaming. The proxy forwards bytes and cancellation. Existing root and health endpoints retain their paths.
 
 ## Directory structure
 
@@ -121,7 +121,7 @@ venv/bin/python -m unittest discover -s tests -p test_elasticsearch.py
 venv/bin/python -m scripts.test_legal_reader
 ```
 
-The first command exercises chat, model mocks, stream events, graph checkpoints and isolated lifespan. The two focused suites also run in an offline checkout without server credentials. The last command validates up to 1,000 real records read-only. Use temporary JSONL for invalid records, language and length boundaries, blank lines and limits. Exercise analyzer definitions and index creation using a fake Elasticsearch client. Run `npm test` from `frontend/` for the SSE parser. The opt-in cloud integration writes a unique thread and reads it through a new connection pool.
+The first command exercises chat, model mocks, stream events, graph checkpoints and isolated lifespan. The two focused suites also run in an offline checkout without server credentials. The last command validates up to 1,000 real records read-only. Use temporary JSONL for invalid records, language and length boundaries, blank lines and limits. Exercise analyzer definitions and index creation using a fake Elasticsearch client. Run `npm test` from `frontend/` for the SSE parser. Run `npm run test:e2e` with Clerk development keys to validate authenticated chat, the Next.js proxy and live tool cards in Chromium. The setup creates or reuses a dedicated `+clerk_test` user and keeps its storage state ignored. The opt-in cloud integration writes a unique thread and reads it through a new connection pool.
 
 ## Extending the legal pipeline
 

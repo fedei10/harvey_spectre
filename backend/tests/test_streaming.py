@@ -1,16 +1,18 @@
 import asyncio
 import json
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import httpx
+from elasticsearch import ConnectionError as ElasticsearchConnectionError
 from groq import RateLimitError
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
-from langchain_core.messages import AIMessageChunk
+from langchain_core.messages import AIMessage, AIMessageChunk, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import SecretStr
 
 from app.ai_engineering.agent.graph import build_graph
+from app.ai_engineering.agent.tools.legal_search import create_legal_search_tool
 from app.core.config import settings
 from app.api.auth import current_user
 from app.main import app
@@ -52,12 +54,11 @@ class StreamingTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_error_after_partial_reply_is_safe_and_terminal(self):
         class Graph:
-            async def astream_events(self, *args, **kwargs):
-                yield {
-                    'event': 'on_chat_model_stream',
-                    'metadata': {'langgraph_node': 'llm'},
-                    'data': {'chunk': AIMessageChunk(content='Hello')},
-                }
+            async def astream(self, *args, **kwargs):
+                yield 'messages', (
+                    AIMessageChunk(content='Hello'),
+                    {'langgraph_node': 'llm'},
+                )
                 response = httpx.Response(429, request=httpx.Request('POST', 'https://api.groq.com'))
                 raise RateLimitError('private details', response=response, body=None)
         chunks = events(''.join([frame async for frame in stream_chat(Graph(), 'Hi', None)]))
@@ -66,44 +67,72 @@ class StreamingTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn('private', error['message'])
         self.assertEqual(chunks[-1]['type'], 'done')
 
+    async def test_unavailable_legal_search_returns_control_to_model(self):
+        retriever = AsyncMock()
+        retriever.search.side_effect = ElasticsearchConnectionError("private host")
+        tool = create_legal_search_tool(retriever)
+        graph = build_graph(checkpointer=InMemorySaver(), tools=[tool])
+        first_model = AsyncMock()
+        first_model.ainvoke.return_value = AIMessage(content="", tool_calls=[{
+            "name": tool.name, "id": "legal-1", "args": {"query": "permis B"},
+        }])
+        final_text = "I could not verify the driving rule."
+        with patch("app.ai_engineering.agent.nodes.llm.get_llm", side_effect=[
+            first_model, FakeListChatModel(responses=[final_text]),
+        ]):
+            chunks = events("".join([frame async for frame in stream_chat(
+                graph, "Can I drive this pickup?", "legal-outage",
+            )]))
+
+        result, = [chunk for chunk in chunks if chunk["type"] == "tool_result"]
+        self.assertEqual(result["call_id"], "legal-1")
+        self.assertIn("unavailable", result["error"])
+        self.assertIsNone(result["output"])
+        self.assertNotIn("private host", str(chunks))
+        self.assertFalse(any(chunk["type"] == "error" for chunk in chunks))
+        self.assertEqual("".join(c["text"] for c in chunks if c["type"] == "delta"), final_text)
+        self.assertEqual(chunks[-1]["type"], "done")
+
     async def test_cancellation_is_not_converted_to_an_error_reply(self):
         class Graph:
-            async def astream_events(self, *args, **kwargs):
-                yield {
-                    'event': 'on_chat_model_stream',
-                    'metadata': {'langgraph_node': 'llm'},
-                    'data': {'chunk': AIMessageChunk(content='Hello')},
-                }
+            async def astream(self, *args, **kwargs):
+                yield 'messages', (
+                    AIMessageChunk(content='Hello'),
+                    {'langgraph_node': 'llm'},
+                )
                 raise asyncio.CancelledError()
         with self.assertRaises(asyncio.CancelledError):
             _ = [frame async for frame in stream_chat(Graph(), 'Hi', None)]
 
     async def test_streams_tool_lifecycle_before_final_answer(self):
         class Graph:
-            async def astream_events(self, *args, **kwargs):
-                yield {
-                    'event': 'on_tool_start',
-                    'name': 'web_search',
-                    'run_id': 'tool-run-1',
-                    'metadata': {'langgraph_node': 'tools'},
-                    'data': {'input': {'query': 'Tunisia news'}},
+            async def astream(self, *args, **kwargs):
+                yield 'updates', {
+                    'llm': {
+                        'messages': [AIMessageChunk(
+                            content='',
+                            tool_calls=[{
+                                'name': 'web_search',
+                                'args': {'query': 'Tunisia news'},
+                                'id': 'tool-run-1',
+                                'type': 'tool_call',
+                            }],
+                        )]
+                    }
                 }
-                yield {
-                    'event': 'on_tool_end',
-                    'name': 'web_search',
-                    'run_id': 'tool-run-1',
-                    'metadata': {'langgraph_node': 'tools'},
-                    'data': {
-                        'output': '{"status":"ok","results":[]}',
-                    },
+                yield 'updates', {
+                    'tools': {
+                        'messages': [ToolMessage(
+                            content='{"status":"ok","results":[]}',
+                            name='web_search',
+                            tool_call_id='tool-run-1',
+                        )]
+                    }
                 }
-                yield {
-                    'event': 'on_chat_model_stream',
-                    'metadata': {'langgraph_node': 'llm'},
-                    'data': {
-                        'chunk': AIMessageChunk(content='Search complete.')
-                    },
-                }
+                yield 'messages', (
+                    AIMessageChunk(content='Search complete.'),
+                    {'langgraph_node': 'llm'},
+                )
 
         chunks = events(''.join([
             frame async for frame in stream_chat(Graph(), 'Search', None)

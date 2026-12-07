@@ -1,5 +1,5 @@
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from typing import Any
 
 from elasticsearch import AsyncElasticsearch
@@ -34,6 +34,8 @@ async def bulk_index_documents(
     index_name: str,
     documents: Iterable[NormalizedLegalDocument],
     batch_size: int = 250,
+    *,
+    on_failure: Callable[[dict[str, Any]], None] | None = None,
 ) -> dict[str, int]:
 
     successful = 0
@@ -65,6 +67,12 @@ async def bulk_index_documents(
             failed += 1
 
             operation = next(iter(result.values()))
+            if on_failure is not None:
+                on_failure({
+                "document_id": operation.get("_id"),
+                "status": operation.get("status"),
+                "error": operation.get("error"),
+})
 
             print(
                 f"FAILED: {operation.get('_id')} "
