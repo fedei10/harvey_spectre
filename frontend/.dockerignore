@@ -1,0 +1,26 @@
+.git
+node_modules/
+.next/
+out/
+
+# Test and tooling output
+test-results/
+playwright-report/
+coverage/
+graphify-out/
+
+# Secrets (provided via bind-mounted .env.local at runtime)
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Logs and editor files
+*.log
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db

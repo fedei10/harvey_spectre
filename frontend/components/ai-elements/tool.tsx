@@ -35,6 +35,7 @@ export type ToolPart = ToolUIPart | DynamicToolUIPart
 
 export type ToolHeaderProps = {
   title?: string
+  summary?: string
   className?: string
 } & (
   | { type: ToolUIPart["type"]; state: ToolUIPart["state"]; toolName?: never }
@@ -78,6 +79,7 @@ function StatusBadge({ status }: { status: ToolPart["state"] }) {
 export const ToolHeader = ({
   className,
   title,
+  summary,
   type,
   state,
   toolName,
@@ -94,10 +96,15 @@ export const ToolHeader = ({
       )}
       {...props}
     >
-      <div className="flex items-center gap-2">
-        <WrenchIcon className="size-4 text-muted-foreground" />
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-start">
+        <WrenchIcon className="size-4 shrink-0 text-muted-foreground" />
         <span className="text-sm font-medium">{title ?? derivedName}</span>
         <StatusBadge status={state} />
+        {summary && (
+          <span className="min-w-0 truncate text-xs text-muted-foreground" dir="auto">
+            {summary}
+          </span>
+        )}
       </div>
       <ChevronDownIcon className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
     </CollapsibleTrigger>

@@ -1,4 +1,5 @@
 "use client"
+import { ArrowUpRight } from "lucide-react"
 import { useLanguage } from "@/lib/use-language"
 export function Suggestions({
   onSelect,
@@ -26,7 +27,7 @@ export function Suggestions({
           disabled={disabled}
           onClick={() => onSelect(text)}
         >
-          {text} ↗
+          {text} <ArrowUpRight size={14} aria-hidden="true" />
         </button>
       ))}
     </div>

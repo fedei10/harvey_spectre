@@ -34,7 +34,7 @@ setup("authenticate test user", async ({ page }) => {
 
   await page.goto("/login")
   await clerk.signIn({ page, emailAddress })
-  await page.goto("/fr/assistant")
+  await page.goto("/fr/chat")
   await expect(page.getByLabel("Message à 9anounji")).toBeVisible()
   await page.context().storageState({ path: authFile })
 })

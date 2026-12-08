@@ -15,7 +15,15 @@ from app.ai_engineering.agent.tools.legal_search import (
     create_legal_search_tool,
 )
 from app.ai_engineering.agent.tools.web_search import (
+    create_official_search_tool,
     create_web_search_tool,
+)
+from app.ai_engineering.agent.tools.legal_documents import (
+    create_lookup_legal_reference_tool,
+    create_read_legal_document_tool,
+)
+from app.ai_engineering.agent.tools.web_page import (
+    create_fetch_web_page_tool,
 )
 
 from app.ai_engineering.legal_rag.retrieval import (
@@ -32,6 +40,10 @@ from app.infrastructure.elasticsearch.client import (
 from app.infrastructure.providers.freellm_search import (
     FreeLLMSearchClient,
 )
+from app.infrastructure.providers.web_page import SafeWebPageFetcher
+from app.infrastructure.postgres.conversations import ConversationStore
+from app.infrastructure.postgres.feedback import FeedbackStore
+from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
 
 @asynccontextmanager
@@ -69,11 +81,19 @@ async def lifespan(app: FastAPI):
             client=web_search_client,
         )
 
+        index_name = elasticsearch_settings.ELASTICSEARCH_INDEX
+
         # Centralized tool registry.
 
         tools = [
             legal_search_tool,
+            create_lookup_legal_reference_tool(elasticsearch_client, index_name),
+            create_read_legal_document_tool(elasticsearch_client, index_name),
             web_search_tool,
+            create_official_search_tool(web_search_client),
+            create_fetch_web_page_tool(
+                SafeWebPageFetcher(timeout=settings.WEB_SEARCH_TIMEOUT)
+            ),
         ]
 
         # Compile the agent graph.
@@ -81,6 +101,16 @@ async def lifespan(app: FastAPI):
         async with postgres_checkpointer(
             setup=True,
         ) as saver:
+
+            # Feedback and the conversation index share the checkpoint pool;
+            # offline savers have none.
+            app.state.feedback = None
+            app.state.conversations = None
+            if isinstance(saver, AsyncPostgresSaver):
+                app.state.feedback = FeedbackStore(saver.conn)
+                await app.state.feedback.setup()
+                app.state.conversations = ConversationStore(saver.conn)
+                await app.state.conversations.setup()
 
             app.state.graph = build_graph(
                 checkpointer=saver,

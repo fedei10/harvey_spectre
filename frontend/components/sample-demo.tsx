@@ -1,122 +1,151 @@
 "use client"
-
 import Link from "next/link"
-import { useEffect, useState } from "react"
-import { ArrowUpRight, BookOpen, ChevronDown } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
+import { ArrowRight, ArrowUpRight } from "lucide-react"
 import { Mascot } from "./brand"
 import { useLanguage } from "@/lib/use-language"
 import { route } from "@/lib/language"
 
-const publication =
-  "https://www.mehat.gov.tn/wp-content/uploads/2024/02/ccloi.pdf#page=1"
-
-function TypedQuestion({ text }: { text: string }) {
-  const [length, setLength] = useState(0)
-
-  useEffect(() => {
-    const preference = window.matchMedia("(prefers-reduced-motion: reduce)")
-    let count = preference.matches ? text.length : 0
-    const timer = window.setInterval(() => {
-      count += 2
-      setLength(count)
-      if (count >= text.length) window.clearInterval(timer)
-    }, 40)
-    const finish = () => {
-      window.clearInterval(timer)
-      setLength(text.length)
-    }
-    preference.addEventListener("change", finish)
-    return () => {
-      window.clearInterval(timer)
-      preference.removeEventListener("change", finish)
-    }
-  }, [text])
-
-  return (
-    <p className="folio-question">
-      <span className="folio-measure">{text}</span>
-      <span aria-hidden="true">{text.slice(0, length)}</span>
-    </p>
-  )
-}
+const TYPE_MS = 26
+const HOLD_MS = 4200
 
 export function SampleDemo() {
   const { lang, t } = useLanguage()
+  const question = t(
+    "Comment savoir si une loi a été modifiée ?",
+    "كيف أعرف ما إذا تم تنقيح قانون؟"
+  )
+  const answer = t(
+    "Retrouvez le texte initial, puis vérifiez quels articles ont été modifiés et à partir de quand.",
+    "ارجع إلى النص الأصلي، ثم تحقّق من الفصول التي نُقّحت وتاريخ تطبيقها."
+  )
+  // Typed text goes straight to the DOM: a React render per character
+  // blocked the main thread for over a second on mobile.
+  const qRef = useRef<HTMLSpanElement>(null)
+  const aRef = useRef<HTMLSpanElement>(null)
+  const [typing, setTyping] = useState<"q" | "a" | null>(null)
+  const [agent, setAgent] = useState(false)
+  const [source, setSource] = useState(false)
+  const bodyRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    let alive = true
+    let timer = 0
+    // One pending timer at a time; cleanup clears it, so the loop just stops.
+    const wait = (ms: number) =>
+      new Promise<void>((done) => {
+        timer = window.setTimeout(done, ms)
+      })
+    const setQ = (text: string) => {
+      if (qRef.current) qRef.current.textContent = text || " "
+    }
+    const setA = (text: string) => {
+      if (aRef.current) aRef.current.textContent = text
+    }
+    const type = async (show: (text: string) => void, text: string) => {
+      for (let i = 1; i <= text.length && alive; i++) {
+        show(text.slice(0, i))
+        await wait(TYPE_MS)
+      }
+    }
+    const play = async () => {
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        setQ(question)
+        setA(answer)
+        setAgent(true)
+        setSource(true)
+        return
+      }
+      while (alive) {
+        // Replay the body's fade-in for each new question.
+        bodyRef.current?.getAnimations().forEach((a) => (a.currentTime = 0))
+        setQ("")
+        setA("")
+        setTyping("q")
+        setAgent(false)
+        setSource(false)
+        await wait(450)
+        await type(setQ, question)
+        await wait(300)
+        setAgent(true)
+        setTyping("a")
+        await wait(400)
+        await type(setA, answer)
+        await wait(350)
+        setTyping(null)
+        setSource(true)
+        await wait(HOLD_MS)
+      }
+    }
+    play()
+    return () => {
+      alive = false
+      window.clearTimeout(timer)
+    }
+  }, [question, answer])
+
   return (
-    <aside
-      className="folio"
-      aria-label={t("Dossier de démonstration", "ملف توضيحي")}
-    >
-      <header className="folio-tab">
-        <BookOpen size={16} aria-hidden="true" />
-        {t("Dossier de recherche", "ملفّ بحث")}
-      </header>
-      <div className="folio-sheet">
-        <div className="folio-meta">
-          <span>{t("Code de la route", "مجلة الطرقات")}</span>
-          <Link href={route(lang, "demo")}>
-            {t("Voir la démo", "شاهد العرض")} <ArrowUpRight size={14} />
-          </Link>
-        </div>
-        <TypedQuestion
-          key={lang}
-          text={t(
-            "Qu’est-ce qu’une chaussée ?",
-            "ما المقصود بلفظ «chaussée» في مجلة الطرقات؟"
-          )}
-        />
-        <div className="folio-agent">
-          <Mascot size={25} />
-          {t("9anounji", "قانونجي")}
-        </div>
-        <p className="folio-answer">
-          {t(
-            "C’est la partie de la route où circulent habituellement les véhicules. C’est le sens donné au mot dans le premier article du Code de la route publié en 1999.",
-            "هي الجزء من الطريق الذي تسير فيه العربات عادةً. هذا هو معنى الكلمة في الفصل الأول من مجلة الطرقات المنشورة سنة 1999."
-          )}
-        </p>
-        <details className="folio-evidence">
-          <summary>
-            <span className="folio-seal" dir="ltr" aria-hidden="true">
-              JORT<b>61</b>
-            </span>
-            <span>
-              <strong>
-                {t("Lire le passage cité", "اقرأ المقطع المستشهد به")}
-              </strong>
-              <small>
-                {t(
-                  "JORT n° 61 · 30 juillet 1999 · p. 1239",
-                  "الرائد الرسمي عدد 61 · 30 جويلية 1999 · ص. 1239"
-                )}
-              </small>
-            </span>
-            <ChevronDown size={17} aria-hidden="true" />
-          </summary>
-          <div className="folio-excerpt">
-            <p>
-              {t(
-                "Édition française · Article premier du code",
-                "النسخة الفرنسية · الفصل الأول من المجلة"
-              )}
-            </p>
-            <blockquote lang="fr" dir="ltr">
-              « Chaussée » :{" "}
-              <mark>
-                la partie de la route normalement utilisée pour la circulation
-                des véhicules.
-              </mark>
-            </blockquote>
-            <a href={publication}>
-              {t(
-                "Ouvrir la page du JORT (PDF)",
-                "افتح صفحة الرائد الرسمي (PDF)"
-              )}{" "}
-              <ArrowUpRight size={15} />
-            </a>
-          </div>
-        </details>
+    <div className={source ? "sample is-verified" : "sample"}>
+      <span className="stamp" aria-hidden="true">
+        {t("VÉRIFIÉ", "موثّق")}
+      </span>
+      <div className="sample-bar">
+        <span className="sample-tab">
+          <span className="status-dot" />{" "}
+          {t("Dossier N° 001 · Question", "ملف رقم ٠٠١ · سؤال")}
+        </span>
+        <span className="sample-sources">
+          {t("JORT · Codes · Web", "الرائد الرسمي · المجلات · الويب")}
+        </span>
+        <Link href={route(lang, "demo")}>
+          {t("Voir la démo", "شاهد العرض")} <ArrowRight size={13} />
+        </Link>
       </div>
-    </aside>
+      <div className="sample-body" ref={bodyRef}>
+        <p className="sample-question">
+          <span ref={qRef}> </span>
+          {typing === "q" && <span className="caret" aria-hidden="true" />}
+        </p>
+        <div
+          className={`sample-agent ${agent ? "is-shown" : "is-pending"}`}
+          aria-hidden={!agent}
+        >
+          <Mascot size={30} />
+          9anounji
+        </div>
+        <p className="sample-answer">
+          <span ref={aRef} />
+          {typing === "a" && <span className="caret" aria-hidden="true" />}
+        </p>
+        <Link
+          className={`sample-source ${source ? "is-shown" : "is-pending"}`}
+          href={route(lang, "bibliotheque/journal-officiel")}
+          // Revealed every cycle: a viewport prefetch on each reveal blocked the main thread.
+          prefetch={false}
+          tabIndex={source ? undefined : -1}
+          aria-hidden={!source}
+        >
+          <span className="kicker">
+            {t("[1] Exemple de source officielle", "[١] مثال على مصدر رسمي")}
+          </span>
+          <strong>
+            {t(
+              "Journal officiel de la République tunisienne",
+              "الرائد الرسمي للجمهورية التونسية"
+            )}
+          </strong>
+          <span>
+            {t("Consulter la fiche du JORT", "عرض بطاقة الرائد الرسمي")}{" "}
+            <ArrowUpRight size={14} aria-hidden="true" />
+          </span>
+        </Link>
+        <small>
+          {t(
+            "Corpus juridique · Recherche web",
+            "النصوص القانونية · البحث على الويب"
+          )}
+        </small>
+      </div>
+    </div>
   )
 }

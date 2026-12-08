@@ -1,17 +1,23 @@
 import { createServer } from "node:http"
 
 const frame = (event) => `data: ${JSON.stringify(event)}\n\n`
+const answer = "Here is the latest verified result."
+// Saved threads, like the backend's checkpoints: id -> messages.
+const conversations = new Map()
+// The backend's conversation index: id -> { title, updated_at }.
+const index = new Map()
+export const feedback = []
 
-const server = createServer((request, response) => {
+async function json(request) {
+  let body = ""
+  for await (const chunk of request) body += chunk
+  return JSON.parse(body || "{}")
+}
+
+const server = createServer(async (request, response) => {
   if (request.url === "/health") {
     response.writeHead(200, { "Content-Type": "application/json" })
     response.end('{"status":"ok"}')
-    return
-  }
-
-  if (request.url !== "/v1/chat/stream" || request.method !== "POST") {
-    response.writeHead(404)
-    response.end()
     return
   }
 
@@ -21,13 +27,68 @@ const server = createServer((request, response) => {
     return
   }
 
+  if (request.url === "/v1/conversations" && request.method === "GET") {
+    response.writeHead(200, { "Content-Type": "application/json" })
+    response.end(JSON.stringify(
+      [...index].map(([conversation_id, entry]) => ({ conversation_id, ...entry }))
+    ))
+    return
+  }
+  const conversation = request.url.match(/^\/v1\/conversations\/([\w-]+)$/)?.[1]
+  if (conversation && request.method === "PATCH") {
+    const entry = index.get(conversation)
+    if (entry) entry.title = (await json(request)).title
+    response.writeHead(entry ? 204 : 404)
+    response.end()
+    return
+  }
+  if (conversation && request.method === "GET") {
+    response.writeHead(200, { "Content-Type": "application/json" })
+    response.end(JSON.stringify({
+      conversation_id: conversation,
+      messages: conversations.get(conversation) ?? [],
+    }))
+    return
+  }
+  if (conversation && request.method === "DELETE") {
+    conversations.delete(conversation)
+    index.delete(conversation)
+    response.writeHead(204)
+    response.end()
+    return
+  }
+  if (request.url === "/v1/feedback" && request.method === "POST") {
+    feedback.push(await json(request))
+    response.writeHead(204)
+    response.end()
+    return
+  }
+
+  if (request.url !== "/v1/chat/stream" || request.method !== "POST") {
+    response.writeHead(404)
+    response.end()
+    return
+  }
+
+  const { message, conversation_id, regenerate } = await json(request)
+  if (!index.has(conversation_id)) index.set(conversation_id, { title: message })
+  index.get(conversation_id).updated_at = new Date().toISOString()
+  let thread = conversations.get(conversation_id) ?? []
+  // Like the backend: a regenerated question replaces the latest turn.
+  if (regenerate && thread.at(-2)?.text === message) thread = thread.slice(0, -2)
+  conversations.set(conversation_id, [
+    ...thread,
+    { id: `u-${Date.now()}`, role: "user", text: message },
+    { id: `a-${Date.now()}`, role: "assistant", text: answer, state: "complete", tools: [] },
+  ])
+
   response.writeHead(200, {
     "Content-Type": "text/event-stream",
     "Cache-Control": "no-cache, no-transform",
   })
   response.write(frame({
     type: "start",
-    conversation_id: "e2e-thread",
+    conversation_id,
     message_id: "e2e-message",
   }))
   response.write(frame({
@@ -54,7 +115,7 @@ const server = createServer((request, response) => {
     }))
     response.write(frame({
       type: "delta",
-      text: "Here is the latest verified result.",
+      text: answer,
     }))
     response.end(frame({ type: "done" }))
   }, 800)

@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { ArrowLeft, ArrowUpRight } from "lucide-react"
 import { choose, route, type PageParams } from "@/lib/language"
 export default async function Demo({ params }: PageParams) {
   const { lang } = await params
@@ -6,7 +7,7 @@ export default async function Demo({ params }: PageParams) {
   return (
     <main id="main-content" className="content-wrap section demo-page">
       <Link href={route(lang)} className="back">
-        ← {t("Accueil", "الرئيسية")}
+        <ArrowLeft size={16} aria-hidden="true" /> {t("Accueil", "الرئيسية")}
       </Link>
       <p className="kicker">{t("Démonstration", "عرض توضيحي")}</p>
       <h1>
@@ -33,9 +34,10 @@ export default async function Demo({ params }: PageParams) {
           className="btn slate"
           href={route(lang, "bibliotheque/journal-officiel")}
         >
-          {t("[1] Ouvrir le document", "[١] فتح الوثيقة")} ↗
+          {t("[1] Ouvrir le document", "[١] فتح الوثيقة")}{" "}
+          <ArrowUpRight size={16} aria-hidden="true" />
         </Link>
-        <Link className="btn outline" href={route(lang, "assistant")}>
+        <Link className="btn outline" href={route(lang, "chat")}>
           {t("Poser une question", "اطرح سؤالاً")}
         </Link>
       </div>

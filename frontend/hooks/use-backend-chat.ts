@@ -3,13 +3,14 @@
 import { useEffect, useRef, useState } from "react"
 import { readChatStream, type ChatMessage } from "@/lib/chat-stream"
 
-export function useBackendChat() {
+export function useBackendChat(conversationId: string, restore = false) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [status, setStatus] = useState<"ready" | "submitted" | "streaming">(
     "ready"
   )
   const [error, setError] = useState<Error>()
-  const conversation = useRef<string | null>(null)
+  const [loading, setLoading] = useState(restore)
+  const conversation = useRef(conversationId)
   const active = useRef<AbortController | null>(null)
 
   useEffect(
@@ -19,16 +20,38 @@ export function useBackendChat() {
     []
   )
 
-  async function sendMessage(text: string, model?: string) {
+  // Opened from a link or a refresh: replay the saved thread.
+  useEffect(() => {
+    if (!restore) return
+    const controller = new AbortController()
+    fetch(`/api/conversations/${encodeURIComponent(conversationId)}`, {
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok)
+          throw new Error(
+            (await response.text()) || "Could not load this conversation."
+          )
+        const data = await response.json()
+        if (Array.isArray(data?.messages)) setMessages(data.messages)
+      })
+      .catch((cause) => {
+        if (!controller.signal.aborted)
+          setError(cause instanceof Error ? cause : new Error(String(cause)))
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false)
+      })
+    return () => controller.abort()
+  }, [conversationId, restore])
+
+  async function sendMessage(text: string, model?: string, regenerate = false) {
     if (!text.trim() || active.current) return
     const controller = new AbortController()
     active.current = controller
-    conversation.current ??= crypto.randomUUID()
     const replyId = crypto.randomUUID()
     let receivedText = false
-    const upsertReply = (
-      update: (message: ChatMessage) => ChatMessage
-    ) =>
+    const upsertReply = (update: (message: ChatMessage) => ChatMessage) =>
       setMessages((previous) => {
         const existing = previous.find((message) => message.id === replyId)
         if (existing)
@@ -43,6 +66,7 @@ export function useBackendChat() {
             text: "",
             state: "writing",
             tools: [],
+            createdAt: Date.now(),
           }),
         ]
       })
@@ -52,7 +76,12 @@ export function useBackendChat() {
     setStatus("submitted")
     setMessages((previous) => [
       ...previous,
-      { id: crypto.randomUUID(), role: "user", text: text.trim() },
+      {
+        id: crypto.randomUUID(),
+        role: "user",
+        text: text.trim(),
+        createdAt: Date.now(),
+      },
     ])
     try {
       const response = await fetch("/api/chat", {
@@ -62,6 +91,8 @@ export function useBackendChat() {
           message: text.trim(),
           conversation_id: conversation.current,
           model,
+          // The backend replaces the latest turn instead of adding one.
+          ...(regenerate && { regenerate: true }),
         }),
         signal: controller.signal,
       })
@@ -137,11 +168,21 @@ export function useBackendChat() {
     }
   }
 
+  function regenerate() {
+    if (active.current) return
+    const index = messages.findLastIndex((m) => m.role === "user")
+    if (index === -1) return
+    setMessages((previous) => previous.slice(0, index))
+    return sendMessage(messages[index].text, undefined, true)
+  }
+
   return {
     messages,
     status,
     error,
+    loading,
     sendMessage,
+    regenerate,
     stop: () => active.current?.abort(),
     clearError: () => setError(undefined),
   }

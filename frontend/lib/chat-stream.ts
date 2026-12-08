@@ -4,6 +4,8 @@ export type ChatMessage = {
   text: string
   state?: "writing" | "complete" | "stopped" | "error"
   tools?: ToolActivity[]
+  // Only live messages have one; restored history carries no timestamps.
+  createdAt?: number
 }
 
 export type ToolActivity = {

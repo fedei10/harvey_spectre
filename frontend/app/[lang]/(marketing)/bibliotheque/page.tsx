@@ -1,5 +1,11 @@
 import Link from "next/link"
-import { ArrowUpRight, Search } from "lucide-react"
+import { CollectionGrid } from "@/components/collection-grid"
+import {
+  ArrowUpRight,
+  ChevronDown,
+  Search,
+  SlidersHorizontal,
+} from "lucide-react"
 import { collections, documents } from "@/lib/library"
 import { choose, route, type PageParams, type Language } from "@/lib/language"
 type Filters = { q?: string; type?: string; year?: string; language?: string }
@@ -38,14 +44,17 @@ export default async function Library({
       ).includes(normalize(query))
     )
   })
-  const filtered = Boolean(
-    query || filters.type || filters.year || filters.language
+  const filterCount = [filters.type, filters.year, filters.language].filter(
+    Boolean
+  ).length
+  const filtered = Boolean(query || filterCount)
+  const number = new Intl.NumberFormat(
+    currentLanguage === "ar" ? "ar-TN" : "fr-TN"
   )
   return (
     <main id="main-content" className="content-wrap library-page">
       <form action={path} className="library-form">
-        <header className="library-intro blue">
-          <p className="kicker">{t("Textes tunisiens", "نصوص تونسية")}</p>
+        <header className="library-intro">
           <h1>{t("Bibliothèque juridique", "المكتبة القانونية")}</h1>
           <p>
             {t(
@@ -70,58 +79,68 @@ export default async function Library({
             <button className="btn green">{t("Rechercher", "بحث")}</button>
           </div>
         </header>
-        <aside className="filter-panel panel">
-          <h3>{t("Filtres", "عوامل التصفية")}</h3>
-          {[
-            [
-              "type",
-              t("Type de document", "نوع الوثيقة"),
-              groups.map((g) => [g.id, g.title]),
-            ],
-            [
-              "year",
-              t("Année de publication", "سنة النشر"),
-              ["2021", "1999"].map((v) => [v, v]),
-            ],
-            [
-              "language",
-              t("Langue du texte", "لغة النص"),
+        <details className="library-filters" open={filterCount > 0}>
+          <summary>
+            <SlidersHorizontal size={17} aria-hidden="true" />
+            {t("Filtres", "عوامل التصفية")}
+            {filterCount > 0 && <span>({number.format(filterCount)})</span>}
+            <ChevronDown size={16} aria-hidden="true" />
+          </summary>
+          <div className="filter-panel">
+            {[
               [
-                ["fr", "Français"],
-                ["ar", "العربية"],
+                "type",
+                t("Type de document", "نوع الوثيقة"),
+                groups.map((g) => [g.id, g.title]),
               ],
-            ],
-          ].map((row) => {
-            const [key, title, options] = row as [
-              keyof Filters,
-              string,
-              string[][],
-            ]
-            return (
-              <label key={key}>
-                {title}
-                <select name={key} defaultValue={filters[key] || ""}>
-                  <option value="">{t("Tous", "الكل")}</option>
-                  {options.map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )
-          })}
-          <button className="btn outline">
-            {t("Appliquer les filtres", "تطبيق التصفية")}
-          </button>
-          {filtered && (
-            <Link href={path}>{t("Réinitialiser", "إعادة الضبط")}</Link>
-          )}
-        </aside>
+              [
+                "year",
+                t("Année de publication", "سنة النشر"),
+                ["2021", "1999"].map((v) => [v, v]),
+              ],
+              [
+                "language",
+                t("Langue du texte", "لغة النص"),
+                [
+                  ["fr", "Français"],
+                  ["ar", "العربية"],
+                ],
+              ],
+            ].map((row) => {
+              const [key, title, options] = row as [
+                keyof Filters,
+                string,
+                string[][],
+              ]
+              return (
+                <label key={key}>
+                  {title}
+                  <select name={key} defaultValue={filters[key] || ""}>
+                    <option value="">{t("Tous", "الكل")}</option>
+                    {options.map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )
+            })}
+            <button className="btn outline">
+              {t("Appliquer les filtres", "تطبيق التصفية")}
+            </button>
+          </div>
+        </details>
         <section className="library-results">
-          <h2>
-            {filtered ? t("Textes", "النصوص") : t("Collections", "المجموعات")}
-          </h2>
+          <div className="result-heading">
+            <h2>
+              {filtered ? t("Textes", "النصوص") : t("Collections", "المجموعات")}
+              {filtered && <span> ({number.format(items.length)})</span>}
+            </h2>
+            {filtered && (
+              <Link href={path}>{t("Effacer la recherche", "مسح البحث")}</Link>
+            )}
+          </div>
           {filtered ? (
             items.length ? (
               items.map((d) => (
@@ -130,6 +149,7 @@ export default async function Library({
                   href={path + "/" + d.id + "?edition=" + edition}
                   className="library-row panel"
                   lang={edition}
+                  dir={edition === "ar" ? "rtl" : "ltr"}
                 >
                   <div>
                     <span className="kicker">
@@ -150,20 +170,7 @@ export default async function Library({
               </p>
             )
           ) : (
-            groups.map((g) => (
-              <Link
-                key={g.id}
-                href={path + "?type=" + g.id}
-                className={`library-row ${g.tone}`}
-              >
-                <div>
-                  <span className="kicker">{g.tag}</span>
-                  <h3>{g.title}</h3>
-                  <p>{g.description}</p>
-                </div>
-                <span className="btn light">{t("Ouvrir", "فتح")} ↗</span>
-              </Link>
-            ))
+            <CollectionGrid lang={currentLanguage} />
           )}
         </section>
       </form>

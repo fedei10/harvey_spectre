@@ -7,6 +7,7 @@ const requestSchema = z.object({
   message: z.string().trim().min(1),
   model: z.string().trim().min(1).optional(),
   conversation_id: z.string().min(1).max(200),
+  regenerate: z.boolean().optional(),
 })
 
 export async function POST(req: Request) {
@@ -22,7 +23,10 @@ export async function POST(req: Request) {
       `${backend.replace(/\/$/, "")}/v1/chat/stream`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify(parsed.data),
         signal: req.signal,
         cache: "no-store",

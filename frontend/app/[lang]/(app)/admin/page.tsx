@@ -11,11 +11,11 @@ export default async function Admin({ params }: PageParams) {
         "?redirect_url=" +
         encodeURIComponent(route(lang, "admin"))
     )
-  if (user.role !== "admin") redirect(route(lang, "assistant"))
+  if (user.role !== "admin") redirect(route(lang, "chat"))
   return (
     <main id="main-content" className="content-wrap section">
       <h1>{choose(lang, "Administration", "الإدارة")}</h1>
-      <Link className="btn slate" href={route(lang, "assistant")}>
+      <Link className="btn slate" href={route(lang, "chat")}>
         {choose(lang, "Retour à l’assistant", "العودة إلى المساعد")}
       </Link>
     </main>

@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { ArrowLeft, ArrowUpRight } from "lucide-react"
 import { notFound } from "next/navigation"
 import { documents } from "@/lib/library"
 import { choose, route, type Language } from "@/lib/language"
@@ -19,13 +20,16 @@ export default async function Reader({
   return (
     <main className="content-wrap reader section" id="main-content">
       <Link className="btn light" href={route(lang, "bibliotheque")}>
-        ← {t("Bibliothèque", "المكتبة")}
+        <ArrowLeft size={16} aria-hidden="true" />{" "}
+        {t("Bibliothèque", "المكتبة")}
       </Link>
       <header>
         <span className="kicker">
           {t("Publications officielles", "المنشورات الرسمية")}
         </span>
-        <h1>{d?.title || t("Journal officiel", "الرائد الرسمي")}</h1>
+        <h1 lang={contentLang} dir="auto">
+          {d?.title || t("Journal officiel", "الرائد الرسمي")}
+        </h1>
         <p>
           {d?.ref ||
             t(
@@ -36,16 +40,7 @@ export default async function Reader({
       </header>
       <div className="reader-grid">
         <article className="panel">
-          <span className="kicker">
-            {t("Aperçu du document", "معاينة الوثيقة")}
-          </span>
-          <h2 lang={contentLang}>
-            {d?.title ||
-              t(
-                "Journal officiel de la République tunisienne",
-                "الرائد الرسمي للجمهورية التونسية"
-              )}
-          </h2>
+          <h2>{t("Aperçu du document", "معاينة الوثيقة")}</h2>
           <p>
             {t(
               "Consultez la publication pour retrouver la référence dans son contexte.",
@@ -67,13 +62,9 @@ export default async function Reader({
             </p>
           </div>
           {d && (
-            <a
-              className="btn outline"
-              href={d.url}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {t("Lire la publication", "قراءة المنشور")} ↗
+            <a className="btn slate" href={d.url} hrefLang={contentLang}>
+              {t("Lire la publication", "قراءة المنشور")}{" "}
+              <ArrowUpRight size={16} aria-hidden="true" />
             </a>
           )}
         </article>
@@ -86,7 +77,7 @@ export default async function Reader({
           <p>
             {t("Langues · Français / Arabe", "اللغات · العربية / الفرنسية")}
           </p>
-          <Link className="btn light" href={route(lang, "assistant")}>
+          <Link className="btn light" href={route(lang, "chat")}>
             {t("Retour à l’assistant", "العودة إلى المساعد")}
           </Link>
         </aside>

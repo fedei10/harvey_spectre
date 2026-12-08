@@ -16,10 +16,16 @@ export async function AccountScreen({
   returnTo?: string | string[]
 }) {
   const t = (fr: string, ar: string) => choose(lang, fr, ar)
-  const assistant = route(lang, "assistant")
+  const assistant = route(lang, "chat")
+  // Only same-site app paths: never follow an arbitrary redirect_url.
   const assistantReturn =
     typeof returnTo === "string" &&
-    (returnTo === assistant || returnTo.startsWith(assistant + "?"))
+    [assistant, route(lang, "admin")].some(
+      (p) =>
+        returnTo === p ||
+        returnTo.startsWith(p + "?") ||
+        returnTo.startsWith(p + "/")
+    )
       ? returnTo
       : undefined
   if (assistantReturn && (await auth()).userId) redirect(assistantReturn)

@@ -9,6 +9,14 @@ export type ChatSource = {
   pages?: string
   reference?: string
 }
+// Tools whose output carries citable evidence, by output shape.
+const LEGAL_TOOLS = new Set([
+  "search_legal_documents",
+  "lookup_legal_reference",
+  "read_legal_document",
+])
+const WEB_TOOLS = new Set(["web_search", "search_official_sources"])
+
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
@@ -30,7 +38,7 @@ export function messageSources(message: ChatMessage): ChatSource[] {
     const out = tool.output
     if (tool.state !== "complete" || !record(out) || out.status !== "ok")
       continue
-    if (tool.name === "search_legal_documents" && Array.isArray(out.evidence)) {
+    if (LEGAL_TOOLS.has(tool.name) && Array.isArray(out.evidence)) {
       for (const item of out.evidence) {
         if (!record(item) || !string(item.citation_id)) continue
         const id = string(item.citation_id)
@@ -55,7 +63,7 @@ export function messageSources(message: ChatMessage): ChatSource[] {
         })
       }
     }
-    if (tool.name === "web_search" && Array.isArray(out.results)) {
+    if (WEB_TOOLS.has(tool.name) && Array.isArray(out.results)) {
       for (const item of out.results) {
         if (!record(item)) continue
         const url = webUrl(item.url)

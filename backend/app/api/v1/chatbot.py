@@ -1,19 +1,52 @@
+import logging
 from typing import Annotated, Any
+from uuid import uuid4
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Path
 from fastapi.responses import StreamingResponse
 
 from app.api.auth import User, current_user
-from app.api.dependencies import get_graph
+from app.api.dependencies import (
+    get_conversation_store,
+    get_feedback_store,
+    get_graph,
+    optional_conversation_store,
+)
 from app.core.config import settings
-from app.schemas.chat import ChatRequest, ChatResponse
-from app.services.chat import run_chat, stream_chat
+from app.schemas.chat import (
+    ChatRequest,
+    ChatResponse,
+    ConversationResponse,
+    ConversationSummary,
+    FeedbackRequest,
+    RenameRequest,
+)
+from app.services.chat import (
+    delete_conversation,
+    get_conversation,
+    run_chat,
+    stream_chat,
+)
 from app.services.chat_errors import chat_error
 from app.infrastructure.providers.freellm_api import get_available_models
 
+logger = logging.getLogger(__name__)
 router = APIRouter(dependencies=[Depends(current_user)])
 Graph = Annotated[Any, Depends(get_graph)]
+ConversationId = Annotated[str, Path(min_length=1, max_length=200)]
+Conversations = Annotated[Any, Depends(get_conversation_store)]
+MaybeConversations = Annotated[Any, Depends(optional_conversation_store)]
+
+
+async def _record(store, user_id: str, conversation_id: str, message: str) -> None:
+    """List the conversation in the user's history; never blocks the chat."""
+    if store is None:
+        return
+    try:
+        await store.touch(user_id=user_id, conversation_id=conversation_id, message=message)
+    except Exception as exc:
+        logger.warning("Could not index conversation (%s)", type(exc).__name__)
 
 
 @router.get("/models")
@@ -25,12 +58,17 @@ async def get_models():
 
 
 @router.post("/chat", response_model=ChatResponse)
-async def chat_endpoint(chat_request: ChatRequest, graph: Graph, user: User):
+async def chat_endpoint(
+    chat_request: ChatRequest, graph: Graph, user: User, store: MaybeConversations
+):
     """Non-streaming compatibility endpoint with conversation memory."""
+    conversation_id = chat_request.conversation_id or str(uuid4())
+    await _record(store, user["id"], conversation_id, chat_request.message)
     try:
         reply, conversation_id = await run_chat(
-            graph, chat_request.message, chat_request.conversation_id,
-            chat_request.model, user_id=user["id"]
+            graph, chat_request.message, conversation_id,
+            chat_request.model, user_id=user["id"],
+            regenerate=chat_request.regenerate,
         )
     except Exception as exc:
         status, detail = chat_error(exc)
@@ -39,17 +77,63 @@ async def chat_endpoint(chat_request: ChatRequest, graph: Graph, user: User):
 
 
 @router.post("/chat/stream")
-async def chat_stream_endpoint(chat_request: ChatRequest, graph: Graph, user: User):
+async def chat_stream_endpoint(
+    chat_request: ChatRequest, graph: Graph, user: User, store: MaybeConversations
+):
     """Stream backend-owned SSE events, preserving conversation memory."""
     key = settings.FREELLMAPI_API_KEY
     if not key or not key.get_secret_value().strip():
         raise HTTPException(503, "FREELLMAPI_API_KEY is not configured.")
+    conversation_id = chat_request.conversation_id or str(uuid4())
+    await _record(store, user["id"], conversation_id, chat_request.message)
     return StreamingResponse(
-        stream_chat(graph, chat_request.message, chat_request.conversation_id,
-            chat_request.model, user_id=user["id"]),
+        stream_chat(graph, chat_request.message, conversation_id,
+            chat_request.model, user_id=user["id"],
+            regenerate=chat_request.regenerate),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache, no-transform",
             "X-Accel-Buffering": "no",
         },
     )
+
+
+@router.get("/conversations", response_model=list[ConversationSummary])
+async def list_conversations(user: User, store: Conversations):
+    return await store.list(user_id=user["id"])
+
+
+@router.patch("/conversations/{conversation_id}", status_code=204)
+async def rename_conversation(
+    conversation_id: ConversationId, rename: RenameRequest, user: User, store: Conversations
+):
+    if not await store.rename(
+        user_id=user["id"], conversation_id=conversation_id, title=rename.title
+    ):
+        raise HTTPException(404, "Conversation not found.")
+
+
+# Thread IDs are scoped by the Clerk user ID, so a user only ever reaches
+# their own conversations; an unknown ID simply has no messages.
+@router.get("/conversations/{conversation_id}", response_model=ConversationResponse)
+async def read_conversation(conversation_id: ConversationId, graph: Graph, user: User):
+    messages = await get_conversation(graph, conversation_id, user_id=user["id"])
+    return ConversationResponse(conversation_id=conversation_id, messages=messages)
+
+
+@router.delete("/conversations/{conversation_id}", status_code=204)
+async def remove_conversation(
+    conversation_id: ConversationId, graph: Graph, user: User, store: MaybeConversations
+):
+    await delete_conversation(graph, conversation_id, user_id=user["id"])
+    if store is not None:
+        await store.remove(user_id=user["id"], conversation_id=conversation_id)
+
+
+@router.post("/feedback", status_code=204)
+async def save_feedback(
+    feedback: FeedbackRequest,
+    user: User,
+    store: Annotated[Any, Depends(get_feedback_store)],
+):
+    await store.save(user_id=user["id"], **feedback.model_dump())

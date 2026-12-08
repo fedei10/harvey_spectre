@@ -12,7 +12,7 @@ const nextConfig: NextConfig = {
         "login",
         "signup",
         "admin",
-        "assistant",
+        "chat",
         "bibliotheque",
         "demo",
       ].map((path) => ({
@@ -20,7 +20,17 @@ const nextConfig: NextConfig = {
         destination: `/fr/${path}/:rest*`,
         permanent: false,
       })),
-      { source: "/chat", destination: "/fr/assistant", permanent: false },
+      // Old links from before the rename to /chat.
+      {
+        source: "/assistant/:rest*",
+        destination: "/fr/chat/:rest*",
+        permanent: true,
+      },
+      {
+        source: "/:lang(fr|ar)/assistant/:rest*",
+        destination: "/:lang/chat/:rest*",
+        permanent: true,
+      },
     ]
   },
 }

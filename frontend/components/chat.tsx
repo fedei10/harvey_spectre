@@ -6,7 +6,7 @@ import {
   useExternalStoreRuntime,
   type ThreadMessageLike,
 } from "@assistant-ui/react"
-import { BookOpen, X } from "lucide-react"
+import { BookOpen, RefreshCw, X } from "lucide-react"
 import {
   Conversation,
   ConversationContent,
@@ -20,6 +20,7 @@ import { Suggestions } from "./suggestions"
 import { Mascot } from "./brand"
 import { SourceReader, SourcesPanel } from "./sources-panel"
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "./ui/dialog"
+import { Spinner } from "./ui/spinner"
 import { useBackendChat } from "@/hooks/use-backend-chat"
 import { useLanguage } from "@/lib/use-language"
 import { messageSources, type ChatSource } from "@/lib/chat-sources"
@@ -34,16 +35,28 @@ function toThreadMessage(m: BackendMessage): ThreadMessageLike {
   }
 }
 export function Chat({
+  conversationId,
+  restore,
   onSend,
   initialQuery,
 }: {
+  conversationId: string
+  restore: boolean
   onSend: (text: string) => void
   initialQuery?: string
 }) {
   const { t } = useLanguage()
-  const { messages, sendMessage, status, stop, error, clearError } =
-    useBackendChat()
-  const busy = status !== "ready"
+  const {
+    messages,
+    sendMessage,
+    regenerate,
+    status,
+    stop,
+    error,
+    clearError,
+    loading,
+  } = useBackendChat(conversationId, restore)
+  const busy = status !== "ready" || loading
   const [selected, setSelected] = useState<ChatSource | null>(null)
   const [mobileSources, setMobileSources] = useState(false)
   const send = (text: string, model?: string) => {
@@ -83,7 +96,8 @@ export function Chat({
     setSelected(s)
   }
   const panel = <SourcesPanel sources={sources} onRead={onRead} />
-  const items = new Map(messages.map((m) => [m.id, m]))
+  const items = new Map(messages.map((m, i) => [m.id, i]))
+  const lastReply = messages.findLastIndex((m) => m.role === "assistant")
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <section className="chat-center">
@@ -115,29 +129,47 @@ export function Chat({
         <ThreadPrimitive.Root className="flex min-h-0 flex-1 flex-col">
           <Conversation className="chat-thread min-h-0">
             <ConversationContent className="chat-column">
-              <ThreadPrimitive.Empty>
-                <ConversationEmptyState className="welcome">
-                  <Mascot size={62} />
-                  <h2>{t("Quelle est votre question ?", "ما هو سؤالك؟")}</h2>
-                  <p>
-                    {t(
-                      "Recherchez un texte, un article ou une référence du JORT.",
-                      "ابحث عن نص أو فصل أو مرجع في الرائد الرسمي."
-                    )}
-                  </p>
-                  <Suggestions disabled={busy} onSelect={send} />
-                </ConversationEmptyState>
-              </ThreadPrimitive.Empty>
+              {loading && (
+                <p className="research-status" role="status">
+                  <Spinner aria-hidden="true" />
+                  {t("Chargement de la discussion…", "جارٍ تحميل المحادثة…")}
+                </p>
+              )}
+              {!loading && (
+                <ThreadPrimitive.Empty>
+                  <ConversationEmptyState className="welcome">
+                    <Mascot size={62} />
+                    <h2>{t("Quelle est votre question ?", "ما هو سؤالك؟")}</h2>
+                    <p>
+                      {t(
+                        "Recherchez un texte, un article ou une référence du JORT.",
+                        "ابحث عن نص أو فصل أو مرجع في الرائد الرسمي."
+                      )}
+                    </p>
+                    <Suggestions disabled={busy} onSelect={send} />
+                  </ConversationEmptyState>
+                </ThreadPrimitive.Empty>
+              )}
               <ThreadPrimitive.Messages>
                 {({ message }) => {
-                  const m = items.get(message.id)
-                  return m ? (
+                  const i = items.get(message.id)
+                  if (i === undefined) return null
+                  const m = messages[i]
+                  const asked = messages
+                    .slice(0, i)
+                    .findLast((p) => p.role === "user")
+                  return (
                     <ChatMessage
                       message={m}
+                      question={asked?.text}
+                      conversationId={conversationId}
                       isStreaming={m.state === "writing"}
+                      onRegenerate={
+                        i === lastReply && !busy ? regenerate : undefined
+                      }
                       onRead={onRead}
                     />
-                  ) : null
+                  )
                 }}
               </ThreadPrimitive.Messages>
               {status === "submitted" && (
@@ -169,10 +201,24 @@ export function Chat({
           <div className="composer-wrap">
             {error && (
               <div role="alert" className="chat-error">
-                {error.message}
-                <button onClick={clearError} aria-label={t("Fermer", "إغلاق")}>
-                  <X size={16} />
-                </button>
+                <span>{error.message}</span>
+                <span className="flex items-center gap-1">
+                  {messages.some((m) => m.role === "user") && (
+                    <button
+                      className="btn outline"
+                      onClick={() => {
+                        clearError()
+                        void regenerate()
+                      }}
+                    >
+                      <RefreshCw size={14} aria-hidden="true" />
+                      {t("Réessayer", "إعادة المحاولة")}
+                    </button>
+                  )}
+                  <button onClick={clearError} aria-label={t("Fermer", "إغلاق")}>
+                    <X size={16} />
+                  </button>
+                </span>
               </div>
             )}
             <PromptForm status={status} onSubmit={send} onStop={stop} />

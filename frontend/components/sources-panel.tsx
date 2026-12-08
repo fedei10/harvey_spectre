@@ -1,6 +1,6 @@
 "use client"
 import { useEffect, useRef } from "react"
-import { BookOpen, ExternalLink, X } from "lucide-react"
+import { ArrowUpRight, BookOpen, ExternalLink, X } from "lucide-react"
 import { useLanguage } from "@/lib/use-language"
 import type { ChatSource } from "@/lib/chat-sources"
 
@@ -41,7 +41,8 @@ export function SourcesPanel({
               {s.excerpt}
             </span>
             <span className="source-open">
-              {t("Ouvrir le document", "فتح الوثيقة")} ↗
+              {t("Ouvrir le document", "فتح الوثيقة")}{" "}
+              <ArrowUpRight size={14} aria-hidden="true" />
             </span>
           </button>
         ))

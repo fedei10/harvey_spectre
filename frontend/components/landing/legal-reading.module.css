@@ -1,0 +1,84 @@
+.reading {
+  border-block: 1px solid var(--line);
+  scroll-margin-block-start: 6rem;
+}
+
+.spread {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-block-start: 1.5rem;
+  background: #fffdf8;
+}
+
+.spread > div {
+  padding: clamp(1.1rem, 2.5vw, 2.2rem);
+}
+
+.spread > div + div {
+  border-inline-start: 1px solid var(--line);
+}
+
+.spread h3 {
+  color: var(--soft);
+  font-size: 0.9rem;
+  letter-spacing: normal;
+}
+
+.spread blockquote {
+  margin: 0.7rem 0 0;
+  font:
+    500 clamp(1.25rem, 1.05rem + 0.9vw, 1.625rem)/1.45 var(--serif);
+  text-wrap: pretty;
+}
+
+.spread:lang(ar) blockquote {
+  font-family: inherit;
+  line-height: 1.85;
+}
+
+.note {
+  background: #edf2e9;
+}
+
+.note p {
+  margin-block-start: 0.7rem;
+  max-width: 52ch;
+  line-height: 1.75;
+}
+
+.citation {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.3rem 1.25rem;
+  margin-block-start: 0.75rem;
+  color: var(--soft);
+  font-size: 0.86rem;
+}
+
+.citation cite {
+  font-style: normal;
+}
+
+.citation a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding-block: 0.35rem;
+  color: #365d43;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+@media (max-width: 680px) {
+  .spread {
+    grid-template-columns: 1fr;
+  }
+
+  .spread > div + div {
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--line);
+  }
+}

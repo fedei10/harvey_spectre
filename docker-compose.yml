@@ -17,5 +17,90 @@ services:
 
     restart: unless-stopped
 
+  backend:
+    build: ./backend
+    container_name: harvey-backend
+
+    env_file:
+      - backend/.env
+
+    environment:
+      # Inside the compose network "localhost" is the container itself.
+      - ELASTICSEARCH_URL=http://elasticsearch:9200
+      - FREELLMAPI_BASE_URL=http://host.docker.internal:3001/v1
+      - PYTHONUNBUFFERED=1
+
+    # Lets the backend reach services running on the host (e.g. FreeLLMAPI).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+    ports:
+      - "127.0.0.1:8000:8000"
+
+    # uvicorn --reload picks up changes synced by `docker compose watch`.
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+    develop:
+      watch:
+        - action: sync
+          path: ./backend
+          target: /app
+          ignore:
+            - venv/
+            - .venv/
+            - venv.*/
+            - evaluation/
+            - graphify-out/
+            - __pycache__/
+            - .pytest_cache/
+            - "*.sqlite*"
+            - ".env*"
+        - action: rebuild
+          path: ./backend/requirements.txt
+
+    depends_on:
+      - elasticsearch
+
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    container_name: harvey-frontend
+
+    env_file:
+      - frontend/.env.local
+
+    environment:
+      # Server-side proxy target; overrides BACKEND_URL in .env.local.
+      - BACKEND_URL=http://backend:8000
+
+    ports:
+      - "127.0.0.1:3000:3000"
+
+    # next dev picks up changes synced by `docker compose watch`.
+    command: npm run dev
+
+    develop:
+      watch:
+        - action: sync
+          path: ./frontend
+          target: /app
+          ignore:
+            - node_modules/
+            - .next/
+            - test-results/
+            - playwright-report/
+            - graphify-out/
+            - ".env*"
+        - action: rebuild
+          path: ./frontend/package.json
+        - action: rebuild
+          path: ./frontend/package-lock.json
+
+    depends_on:
+      - backend
+
+    restart: unless-stopped
+
 volumes:
   elasticsearch_data:
