@@ -1,0 +1,4 @@
+# Optional: local embedding and reranking models (Phase IV/V tooling).
+# For an NVIDIA GPU install the CUDA build of torch first (see pytorch.org).
+sentence-transformers>=5
+datasets

@@ -26,8 +26,20 @@ from app.ai_engineering.agent.tools.web_page import (
     create_fetch_web_page_tool,
 )
 
+from redis import asyncio as aioredis
+
+from app.ai_engineering.agent.research import GradedRetriever
+from app.infrastructure.redis.rate_limit import RateLimiter
+
+from app.ai_engineering.legal_rag.resilience import (
+    CachedRetriever,
+    CircuitBreakerRetriever,
+    InstrumentedRetriever,
+)
+
 from app.ai_engineering.legal_rag.retrieval import (
     BM25LegalRetriever,
+    LexicalLegalRetriever,
 )
 
 from app.infrastructure.postgres.checkpoint import (
@@ -55,16 +67,41 @@ async def lifespan(app: FastAPI):
 
         app.state.elasticsearch = elasticsearch_client
 
+        # Phase XI: per-user chat limits; Redis when reachable, local otherwise.
+        app.state.rate_limiter = None
+        if settings.CHAT_RATE_LIMIT_PER_MINUTE > 0:
+            redis_client = aioredis.Redis(
+                host=settings.REDIS_HOST, port=settings.REDIS_PORT, password=settings.REDIS_PASSWORD,
+                username="default", socket_connect_timeout=0.5, socket_timeout=0.5,
+            )
+            app.state.rate_limiter = RateLimiter(settings.CHAT_RATE_LIMIT_PER_MINUTE, redis=redis_client)
+
         elasticsearch_settings = ElasticsearchSettings()
 
         # Initialize the legal retriever.
 
-        retriever = BM25LegalRetriever(
+        retriever_class = (
+            LexicalLegalRetriever
+            if elasticsearch_settings.LEGAL_RETRIEVER == "lexical"
+            else BM25LegalRetriever
+        )
+
+        retriever = retriever_class(
             client=elasticsearch_client,
             index_name=(
                 elasticsearch_settings.ELASTICSEARCH_INDEX
             ),
         )
+
+        # Phase XI: fail fast when Elasticsearch is down, measure, then cache.
+        retriever = InstrumentedRetriever(CircuitBreakerRetriever(retriever))
+        app.state.retrieval_metrics = retriever
+
+        if elasticsearch_settings.LEGAL_SEARCH_CACHE_SECONDS > 0:
+            retriever = CachedRetriever(retriever, ttl=elasticsearch_settings.LEGAL_SEARCH_CACHE_SECONDS)
+
+        if elasticsearch_settings.LEGAL_RESEARCH_GRADING:
+            retriever = GradedRetriever(retriever)
 
         # Create the legal search tool.
 

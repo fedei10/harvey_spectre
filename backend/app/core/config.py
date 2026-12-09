@@ -34,6 +34,8 @@ class Settings(DatasetSettings, ElasticsearchSettings):
     FREELLMAPI_TIMEOUT: float = 30.0
     FREELLMAPI_MAX_RETRIES: int = 2
     WEB_SEARCH_TIMEOUT: float = 10.0
+    # Phase XI: chat requests per user per minute (0 disables the limit).
+    CHAT_RATE_LIMIT_PER_MINUTE: int = 20
 
 
 settings = Settings()

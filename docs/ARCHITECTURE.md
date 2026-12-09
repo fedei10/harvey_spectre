@@ -115,7 +115,7 @@ The JSONL reader and policy can be called independently. There is currently no i
 From `backend/` with the server settings supplied, run:
 
 ```sh
-RUN_POSTGRES_INTEGRATION=0 LANGSMITH_TRACING=false venv/bin/python -m unittest discover -s tests -v
+RUN_POSTGRES_INTEGRATION=0 LANGSMITH_TRACING=false PYTHONPATH=. venv/bin/python -m pytest -q
 venv/bin/python -m unittest discover -s tests -p test_legal_ingestion.py
 venv/bin/python -m unittest discover -s tests -p test_elasticsearch.py
 venv/bin/python -m scripts.test_legal_reader
@@ -128,6 +128,29 @@ The first command exercises chat, model mocks, stream events, graph checkpoints 
 **The next implementation belongs in `backend/app/ai_engineering/legal_rag/normalization.py`.** That file is reserved in this guide only. When implementing it, take a validated segment as input, specify what the output preserves, and cover the transformation with synthetic French and Arabic examples under `backend/tests/`. Keep provenance available for later stages.
 
 Future retrieval algorithms, evaluation and reranking belong under AI engineering. A concrete index or vector-store client belongs in infrastructure. Give search data access a repository boundary when a real caller exists. A service can coordinate stages when a use case requires ordering them. Add an HTTP route or graph tool only when the capability is ready to expose. External web research uses an explicit FreeLLMAPI provider adapter and a separately tested tool. The graph currently exposes `search_legal_documents` and `web_search`.
+
+## Legal RAG roadmap modules
+
+All stages run offline from `backend/` with `PYTHONPATH=.`. Outputs that are derived from the dataset go under `dataset2/derived/`. Nothing writes to the live index unless a command says so explicitly.
+
+| Phase | Code | Command |
+|---|---|---|
+| I Data quality, structure, dedup, releases | `ai_engineering/legal_rag/corpus/`, `infrastructure/elasticsearch/aliases.py` | `scripts/audit_corpus.py`, `scripts/corpus_release.py build/diff/apply/index` |
+| II Benchmark, splits, statistics | `ai_engineering/legal_rag/evaluation/{benchmark,statistics}.py` | `scripts/benchmark_tools.py known-items/split/annotate/remap/compare --fail-on-regression` |
+| III Lexical retrieval | `legal_rag/lexical.py`, `LexicalLegalRetriever` | `scripts/evaluate_retrieval.py --variant lexical`, `scripts/lexical_experiments.py ablation/tune-bm25` |
+| IV Dense retrieval | `legal_rag/dense.py`, `infrastructure/embeddings.py` | `scripts/dense_tools.py add-mapping/embed/benchmark/export-pairs/train` (needs `requirements-ml.txt`; a CUDA build of torch for the full corpus) |
+| V Hybrid and reranking | `legal_rag/fusion.py`, `infrastructure/rerankers.py`, `HybridLegalRetriever`, `RerankingRetriever` | `scripts/dense_tools.py benchmark-rerankers` |
+| VI Query intelligence | `legal_rag/query_intelligence.py`, `PlannedRetriever` | — |
+| VII Agentic research | `ai_engineering/agent/research.py`, `legal_rag/evidence.py` | — |
+| VIII Legal graph | `legal_rag/legal_graph.py`, `infrastructure/postgres/legal_graph.py` | `scripts/build_legal_graph.py [--load]` |
+| IX Context engineering | `legal_rag/context.py` (prompt versions in `PROMPTS`) | — |
+| X End-to-end evaluation | `legal_rag/evaluation/end_to_end.py` | `scripts/evaluate_end_to_end.py seed/run [--no-llm] [--robustness]` |
+| XI Production | `legal_rag/resilience.py`, `infrastructure/redis/rate_limit.py`, `GET /api/v1/health/retrieval`, `.github/workflows/ci.yml` | `scripts/load_test.py` |
+| XII Self-improvement | `legal_rag/improvement.py`, `repositories/improvement.py` | `scripts/improvement_loop.py collect/gaps/discover/review/stage/queue` |
+
+The chat graph still exposes the same tools. Its retriever is assembled in the lifespan in this order: `LEGAL_RETRIEVER` (`lexical` by default, `bm25` for the original), then the circuit breaker and metrics, then the cache (`LEGAL_SEARCH_CACHE_SECONDS`, 0 turns it off), and finally evidence grading when `LEGAL_RESEARCH_GRADING=true`. `CHAT_RATE_LIMIT_PER_MINUTE` (0 turns it off) limits each Clerk user. It uses Redis when Redis is reachable and an in-process window otherwise. The research graph (`build_research_graph`) is a separate, tested LangGraph: it routes, retrieves, grades, rewrites, answers, verifies and abstains. It is not yet wired to an HTTP route.
+
+The improvement loop never indexes anything by itself. Gaps become candidates only from `OFFICIAL_DOMAINS`. A person approves each candidate before it is staged. Staged pages carry `corpus: "web-official"` and `needs_legal_review`, and reach the index only through a corpus release that passes the regression gate.
 
 ## Decisions and extraction strategy
 

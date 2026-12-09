@@ -71,3 +71,15 @@ async def check_elasticsearch(request: Request):
             detail="Elasticsearch is unavailable.",
         ) from exc
 
+
+
+
+@router.get("/retrieval")
+def retrieval_health(request: Request):
+    """Phase XI observability: search latency, errors, circuit and cache state."""
+    metrics = getattr(request.app.state, "retrieval_metrics", None)
+    if metrics is None:
+        raise HTTPException(503, "Legal retrieval is not initialised.")
+    snapshot = metrics.snapshot()
+    snapshot["circuit"] = metrics.inner.state
+    return snapshot

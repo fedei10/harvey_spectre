@@ -129,12 +129,14 @@ def chunk_article(block: Block, max_chars: int = 1500, overlap: int = 150) -> li
         if current and len(current) + len(piece) + 2 > max_chars:
             texts.append(current)
             # Carry the tail of the previous chunk so a split sentence keeps context.
-            current = current[-overlap:].split(" ", 1)[-1] if overlap else ""
+            tail = current[-overlap:].split(" ", 1)[-1] if overlap else ""
+            current = tail if len(tail) + len(piece) + 2 <= max_chars else ""
         current = f"{current}\n\n{piece}".strip() if current else piece
     if current:
         texts.append(current)
 
     chunks = []
+    # ponytail: offsets are approximate once overlap is carried; use them to locate, not to slice.
     cursor = block.start
     for index, chunk_text in enumerate(texts, start=1):
         chunks.append(Chunk(block.label, index, len(texts), context, chunk_text, cursor, cursor + len(chunk_text)))

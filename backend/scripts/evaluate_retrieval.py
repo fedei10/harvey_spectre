@@ -22,7 +22,10 @@ from app.ai_engineering.legal_rag.query_normalization import (
 
 from app.ai_engineering.legal_rag.retrieval import (
     BM25LegalRetriever,
+    LexicalLegalRetriever,
 )
+
+from app.ai_engineering.legal_rag.evaluation.statistics import bootstrap_interval
 
 from app.ai_engineering.legal_rag.evaluation.evaluator import (
     load_questions,
@@ -126,6 +129,15 @@ def print_report(report: dict) -> None:
         f"{aggregate['questions_without_known_positives']}"
     )
 
+    interval = bootstrap_interval([
+        r["metrics"]["ndcg"] for r in report["results"]
+        if r["answerable"] and r["metrics"]["ndcg"] is not None
+    ] or [0.0])
+    print(f"nDCG@{k} 95% CI      : [{interval.low:.4f}, {interval.high:.4f}]")
+    print(f"Act-level nDCG@{k}   : {format_metric(report['aggregate_parent']['ndcg'])}")
+    for language, values in report["by_language"].items():
+        print(f"nDCG@{k} ({language})        : {format_metric(values['ndcg'])} ({values['question_count']} questions)")
+
 
 async def run_evaluation(
     questions_path: Path,
@@ -133,10 +145,17 @@ async def run_evaluation(
     output_dir: Path,
     k: int,
     variant: str = "baseline",
+    split: str | None = None,
+    warmup: int = 0,
 ) -> None:
 
     questions = load_questions(questions_path)
     qrels = load_qrels(qrels_path)
+
+    if split:
+        # Questions without a split predate E05 and count as dev.
+        questions = [q for q in questions if (q.split or "dev") == split]
+        qrels = {q.id: qrels[q.id] for q in questions if q.id in qrels}
 
     settings = ElasticsearchSettings()
 
@@ -171,6 +190,9 @@ async def run_evaluation(
         if variant == "normalized":
             retriever = QueryNormalizedRetriever(base_retriever)
             experiment_name = "bm25_normalized"
+        elif variant == "lexical":
+            retriever = LexicalLegalRetriever(client, index_name)
+            experiment_name = "lexical_v2"
         else:
             retriever = base_retriever
             experiment_name = "bm25_baseline"
@@ -188,6 +210,7 @@ async def run_evaluation(
             questions=questions,
             qrels=qrels,
             k=k,
+            warmup=warmup,
         )
 
         now = datetime.now(timezone.utc)
@@ -205,7 +228,8 @@ async def run_evaluation(
                 qrels_path
             ),
             "execution_mode": "sequential",
-            "warmup_requests": 0,
+            "warmup_requests": warmup,
+            "split": split,
         }
 
         output_dir.mkdir(
@@ -285,10 +309,13 @@ if __name__ == "__main__":
     )
     parser.add_argument(
     "--variant",
-    choices=["baseline", "normalized"],
+    choices=["baseline", "normalized", "lexical"],
     default="baseline",
     help="Retrieval experiment variant.",
 )
+
+    parser.add_argument("--split", choices=["dev", "test"], help="evaluate one split only (E05)")
+    parser.add_argument("--warmup", type=int, default=0, help="untimed warm-up queries (E13)")
 
     args = parser.parse_args()
 
@@ -305,6 +332,7 @@ if __name__ == "__main__":
             output_dir=args.output_dir,
             k=args.k,
             variant=args.variant,
-            
+            split=args.split,
+            warmup=args.warmup,
         )
     )

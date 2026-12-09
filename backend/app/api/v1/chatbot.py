@@ -8,6 +8,7 @@ from fastapi.responses import StreamingResponse
 
 from app.api.auth import User, current_user
 from app.api.dependencies import (
+    chat_rate_limit,
     get_conversation_store,
     get_feedback_store,
     get_graph,
@@ -57,7 +58,7 @@ async def get_models():
         raise HTTPException(502, "Could not load FreeLLM models.") from exc
 
 
-@router.post("/chat", response_model=ChatResponse)
+@router.post("/chat", response_model=ChatResponse, dependencies=[Depends(chat_rate_limit)])
 async def chat_endpoint(
     chat_request: ChatRequest, graph: Graph, user: User, store: MaybeConversations
 ):
@@ -76,7 +77,7 @@ async def chat_endpoint(
     return ChatResponse(response=reply, conversation_id=conversation_id)
 
 
-@router.post("/chat/stream")
+@router.post("/chat/stream", dependencies=[Depends(chat_rate_limit)])
 async def chat_stream_endpoint(
     chat_request: ChatRequest, graph: Graph, user: User, store: MaybeConversations
 ):

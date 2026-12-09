@@ -6,8 +6,8 @@ from langchain_core.tools import BaseTool, ToolException, tool
 
 from pydantic import BaseModel, Field, field_validator
 
-from app.ai_engineering.legal_rag.retrieval import (
-    BM25LegalRetriever,
+from app.ai_engineering.legal_rag.evaluation.evaluator import (
+    LegalRetriever,
 )
 
 from app.ai_engineering.legal_rag.context_builder import (
@@ -49,7 +49,7 @@ class LegalSearchInput(BaseModel):
 
 
 def create_legal_search_tool(
-    retriever: BM25LegalRetriever,
+    retriever: LegalRetriever,
 ) -> BaseTool:
 
     @tool(

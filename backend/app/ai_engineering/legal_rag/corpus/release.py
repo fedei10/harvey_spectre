@@ -43,11 +43,6 @@ def file_sha256(path: Path, block: int = 1 << 20) -> str:
     return digest.hexdigest()
 
 
-def content_hash(text: str) -> str:
-    """Same function as the Elasticsearch serializer's `content_hash`."""
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
-
-
 def code_version(repo: Path) -> str | None:
     try:
         return subprocess.run(

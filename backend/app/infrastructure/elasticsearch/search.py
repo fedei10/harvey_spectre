@@ -58,12 +58,27 @@ async def execute_bm25_search(
     top_k: int,
 ) -> list[LegalSearchHit]:
 
+    return await execute_query(client, index_name, build_bm25_query(query), top_k)
+
+
+async def execute_query(
+    client: AsyncElasticsearch,
+    index_name: str,
+    query: dict[str, Any] | None,
+    size: int,
+    **search: Any,
+) -> list[LegalSearchHit]:
+    """Run a prebuilt query (lexical, kNN via `knn=`) and validate the hits."""
+
+    if query is not None:
+        search["query"] = query
+
     response = await client.search(
         index=index_name,
-        query=build_bm25_query(query),
-        size=top_k,
+        size=size,
         source_includes=SOURCE_FIELDS,
         track_total_hits=False,
+        **search,
     )
 
     results = []

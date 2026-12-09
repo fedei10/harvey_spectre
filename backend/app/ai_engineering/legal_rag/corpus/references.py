@@ -10,7 +10,7 @@ agree on identity:
 """
 import re
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 
 FR_MONTHS = {
@@ -45,15 +45,16 @@ FR_TYPES = [
     (r"ordonnance", "ordonnance"),
     (r"code", "code"),
 ]
+AL = r"(?:ال)?"
 AR_TYPES = [
-    (r"قانون\s+أساسي", "loi_organique"),
-    (r"مرسوم", "decret_loi"),
-    (r"أمر\s+حكومي", "decret_gouvernemental"),
-    (r"أمر\s+رئاسي", "decret_presidentiel"),
-    (r"قانون", "loi"),
-    (r"أمر", "decret"),
-    (r"قرار", "arrete"),
-    (r"منشور", "circulaire"),
+    (rf"{AL}قانون\s+{AL}أساسي", "loi_organique"),
+    (rf"{AL}مرسوم", "decret_loi"),
+    (rf"{AL}أمر\s+{AL}حكومي", "decret_gouvernemental"),
+    (rf"{AL}أمر\s+{AL}رئاسي", "decret_presidentiel"),
+    (rf"{AL}قانون", "loi"),
+    (rf"{AL}أمر", "decret"),
+    (rf"{AL}قرار", "arrete"),
+    (rf"{AL}منشور", "circulaire"),
 ]
 _FR_TYPE = "|".join(f"(?:{p})" for p, _ in FR_TYPES)
 _AR_TYPE = "|".join(f"(?:{p})" for p, _ in AR_TYPES)
@@ -92,6 +93,7 @@ class InstrumentReference:
     number: str        # "YYYY-N" when the year is known, else the bare number
     date: date | None
     raw: str
+    start: int = field(default=-1, compare=False)  # offset in the searched text
 
 
 @dataclass(frozen=True)
@@ -161,6 +163,7 @@ def find_instruments(text: str) -> list[InstrumentReference]:
             number=canonical_number(match["num"], when.year if when and "-" not in match["num"] else None),
             date=when,
             raw=match.group(0),
+            start=match.start(),
         ))
     for match in AR_INSTRUMENT.finditer(text):
         found.append(InstrumentReference(
@@ -168,8 +171,9 @@ def find_instruments(text: str) -> list[InstrumentReference]:
             number=canonical_number(match["num"], int(match["year"])),
             date=parse_date(match["date"]) if match["date"] else None,
             raw=match.group(0),
+            start=match.start(),
         ))
-    return found
+    return sorted(found, key=lambda r: r.start)
 
 
 def canonical_article(label: str, suffix: str | None = None) -> str:

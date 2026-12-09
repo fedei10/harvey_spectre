@@ -1,5 +1,6 @@
 """Configuration used by dataset and Elasticsearch commands independently of the API."""
 from pathlib import Path
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -21,3 +22,12 @@ class ElasticsearchSettings(FileSettings):
     ELASTICSEARCH_URL: str = "http://localhost:9200"
     ELASTICSEARCH_REQUEST_TIMEOUT: float = 10.0
     ELASTICSEARCH_INDEX: str = "tunisian_legal_chunks_v1"
+    # "lexical" (Phase III, reference-aware) or "bm25" (the original query).
+    # Measured on 300+ held-out questions: exact-reference nDCG@5 0.13 -> 0.96.
+    LEGAL_RETRIEVER: Literal["bm25", "lexical"] = "lexical"
+    # Phase VII: route search_legal_documents through the research graph in
+    # evidence-only mode (plan, grade, corrective rewrite). Off until its
+    # grading is measured on annotated natural-language questions.
+    LEGAL_RESEARCH_GRADING: bool = False
+    # Phase XI: identical searches within this many seconds reuse results (0 = off).
+    LEGAL_SEARCH_CACHE_SECONDS: float = 600.0

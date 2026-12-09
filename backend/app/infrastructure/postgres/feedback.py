@@ -54,3 +54,14 @@ class FeedbackStore:
                 UPSERT_SQL,
                 (user_id, conversation_id, message_id, rating, comment, question, answer),
             )
+
+    async def export(self, since_days: int = 30) -> list[dict]:
+        """Phase XII: rated turns for the annotation queue; no user ids leave."""
+        async with self._pool.connection() as conn:
+            cursor = await conn.execute(
+                "SELECT rating, comment, question, answer, created_at FROM chat_feedback "
+                "WHERE created_at > now() - make_interval(days => %s) ORDER BY created_at DESC",
+                (since_days,),
+            )
+            columns = [c.name for c in cursor.description]
+            return [dict(zip(columns, row)) for row in await cursor.fetchall()]

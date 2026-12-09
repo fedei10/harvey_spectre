@@ -4,11 +4,12 @@ Exact: hash of the normalized text. Near: MinHash over word 5-shingles with
 LSH banding, verified by the estimated Jaccard similarity.
 """
 import hashlib
+import unicodedata
 from collections import defaultdict
 
 import numpy as np
 
-from app.ai_engineering.legal_rag.corpus.signals import normalize_line, strip_markdown
+from app.ai_engineering.legal_rag.corpus.signals import WORD, strip_markdown
 
 PERMUTATIONS = 64
 BANDS = 16
@@ -19,7 +20,9 @@ _B = _random.integers(0, 2**63, PERMUTATIONS, dtype=np.uint64)
 
 
 def normalized(text: str) -> str:
-    return " ".join(normalize_line(line) for line in strip_markdown(text).splitlines() if line.strip())
+    """Words only, case- and markdown-insensitive. Digits are kept: two
+    notices that differ only by an amount or a date are different records."""
+    return " ".join(WORD.findall(unicodedata.normalize("NFKC", strip_markdown(text)).casefold()))
 
 
 def exact_key(text: str) -> str:
