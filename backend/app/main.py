@@ -10,21 +10,8 @@ from app.core.config import settings
 from app.core.data_config import ElasticsearchSettings
 
 from app.ai_engineering.agent.graph import build_graph
+from app.ai_engineering.agent.tools.registry import create_chat_tools
 
-from app.ai_engineering.agent.tools.legal_search import (
-    create_legal_search_tool,
-)
-from app.ai_engineering.agent.tools.web_search import (
-    create_official_search_tool,
-    create_web_search_tool,
-)
-from app.ai_engineering.agent.tools.legal_documents import (
-    create_lookup_legal_reference_tool,
-    create_read_legal_document_tool,
-)
-from app.ai_engineering.agent.tools.web_page import (
-    create_fetch_web_page_tool,
-)
 
 from redis import asyncio as aioredis
 
@@ -49,10 +36,6 @@ from app.infrastructure.postgres.checkpoint import (
 from app.infrastructure.elasticsearch.client import (
     create_elasticsearch_client,
 )
-from app.infrastructure.providers.freellm_search import (
-    FreeLLMSearchClient,
-)
-from app.infrastructure.providers.web_page import SafeWebPageFetcher
 from app.infrastructure.postgres.conversations import ConversationStore
 from app.infrastructure.postgres.feedback import FeedbackStore
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
@@ -103,35 +86,11 @@ async def lifespan(app: FastAPI):
         if elasticsearch_settings.LEGAL_RESEARCH_GRADING:
             retriever = GradedRetriever(retriever)
 
-        # Create the legal search tool.
-
-        legal_search_tool = create_legal_search_tool(
-            retriever=retriever,
+        tools = create_chat_tools(
+            elasticsearch_client,
+            elasticsearch_settings.ELASTICSEARCH_INDEX,
+            retriever,
         )
-
-        web_search_client = FreeLLMSearchClient(
-            base_url=settings.FREELLMAPI_BASE_URL,
-            api_key=settings.FREELLMAPI_API_KEY.get_secret_value(),
-            timeout=settings.WEB_SEARCH_TIMEOUT,
-        )
-        web_search_tool = create_web_search_tool(
-            client=web_search_client,
-        )
-
-        index_name = elasticsearch_settings.ELASTICSEARCH_INDEX
-
-        # Centralized tool registry.
-
-        tools = [
-            legal_search_tool,
-            create_lookup_legal_reference_tool(elasticsearch_client, index_name),
-            create_read_legal_document_tool(elasticsearch_client, index_name),
-            web_search_tool,
-            create_official_search_tool(web_search_client),
-            create_fetch_web_page_tool(
-                SafeWebPageFetcher(timeout=settings.WEB_SEARCH_TIMEOUT)
-            ),
-        ]
 
         # Compile the agent graph.
 

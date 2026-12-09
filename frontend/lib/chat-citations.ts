@@ -13,6 +13,8 @@ export function linkCitations(text: string, numbers: Map<string, number>) {
   // Web sources are URLs the model already writes as markdown links.
   const ids = [...numbers.keys()].filter((id) => !/^https?:/.test(id))
   if (!ids.length) return text
+  // Some models (gpt-oss) write ids with typographic hyphens (U+2010-2012).
+  text = text.replace(/[‐-‒]/g, "-")
   // Longest first, so an id never matches inside a longer one.
   ids.sort((a, b) => b.length - a.length)
   const pattern = new RegExp(
@@ -25,7 +27,7 @@ export function linkCitations(text: string, numbers: Map<string, number>) {
   )
   const chips = `(?:<${CITATION_TAG} n="\\d+"></${CITATION_TAG}>[\\s,;]*)+`
   return linked.replace(
-    new RegExp(`[\\[(]\\s*(?:sources?\\s*:\\s*)?(${chips})[\\])]`, "gi"),
+    new RegExp(`[\\[(【]\\s*(?:sources?\\s*:\\s*)?(${chips})[\\])】]`, "gi"),
     (_, inner: string) => inner.replace(/>[\s,;]+(?=<|$)/g, ">")
   )
 }

@@ -2,3 +2,5 @@
 # For an NVIDIA GPU install the CUDA build of torch first (see pytorch.org).
 sentence-transformers>=5
 datasets
+# Agent evaluation (scripts/evaluate_agent.py).
+ragas==0.4.4

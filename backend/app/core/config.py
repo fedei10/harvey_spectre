@@ -1,3 +1,6 @@
+import os
+
+from dotenv import dotenv_values
 from pydantic import SecretStr
 
 from app.core.data_config import BASE_DIR, DatasetSettings, ElasticsearchSettings
@@ -39,3 +42,9 @@ class Settings(DatasetSettings, ElasticsearchSettings):
 
 
 settings = Settings()
+
+# LangSmith tracing reads its settings from the process environment, which
+# Settings never fills; docker compose passes them through env_file already.
+for _key, _value in dotenv_values(BASE_DIR / ".env").items():
+    if _key.startswith("LANGSMITH_") and _value:
+        os.environ.setdefault(_key, _value)

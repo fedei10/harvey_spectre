@@ -26,6 +26,14 @@ test("links known ids and strips the wrapping the model adds", () => {
   )
 })
 
+test("links ids written with typographic hyphens inside 【】 (gpt-oss)", () => {
+  const typographic = A.replace("-", "‑")
+  assert.equal(
+    linkCitations(`Art. premier【${typographic}】`, numbers),
+    `Art. premier${chip(1)}`
+  )
+})
+
 test("a longer id is never split by a shorter one", () => {
   assert.equal(linkCitations(B, numbers), chip(2))
 })
