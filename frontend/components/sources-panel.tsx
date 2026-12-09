@@ -14,10 +14,10 @@ export function SourcesPanel({
   const { t } = useLanguage()
   return (
     <>
-      <div className="kicker">
-        {t("Sources", "المصادر")} · {sources.length}
-      </div>
-      <h2>{t("Documents consultés", "الوثائق التي تم الرجوع إليها")}</h2>
+      <h2>
+        {t("Documents consultés", "الوثائق التي تم الرجوع إليها")}
+        <span className="source-count">{sources.length}</span>
+      </h2>
       {sources.length === 0 ? (
         <div className="sources-empty">
           <BookOpen size={23} />
@@ -29,9 +29,10 @@ export function SourcesPanel({
           </p>
         </div>
       ) : (
-        sources.map((s) => (
+        sources.map((s, i) => (
           <button className="source-card" key={s.id} onClick={() => onRead(s)}>
-            <span className="kicker">
+            <span className="source-meta">
+              <span className="citation-number">{i + 1}</span>
               {s.url
                 ? new URL(s.url).hostname
                 : t("Corpus juridique", "المجموعة القانونية")}

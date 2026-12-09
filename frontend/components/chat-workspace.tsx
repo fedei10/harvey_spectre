@@ -1,24 +1,24 @@
 "use client"
 import { useState } from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
+import { UserButton, useUser } from "@clerk/nextjs"
 import {
   Check,
-  History,
+  Languages,
   MessageSquare,
+  PanelLeft,
   Pencil,
   Play,
-  Plus,
+  ShieldCheck,
+  SquarePen,
   Trash2,
   X,
 } from "lucide-react"
 import { Chat } from "@/components/chat"
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
+import { Wordmark } from "@/components/brand"
+import { ThemeToggle } from "@/components/theme-toggle"
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { useLanguage } from "@/lib/use-language"
 import { route } from "@/lib/language"
 import { useConversations, type ConversationEntry } from "@/lib/conversations"
@@ -38,18 +38,36 @@ export function ChatWorkspace({
   const { lang, t } = useLanguage()
   const router = useRouter()
   const { items, touch, rename, remove } = useConversations(userId)
+  const { user } = useUser()
+  const path = usePathname()
   const [open, setOpen] = useState(false)
+  // ponytail: not persisted; store it in localStorage if people ask.
+  const [collapsed, setCollapsed] = useState(false)
+  const alternate = lang === "ar" ? "fr" : "ar"
+  const toggleLabel = t(
+    "Afficher ou masquer l’historique",
+    "إظهار السجل أو إخفاؤه"
+  )
+  const toggle = () =>
+    window.matchMedia("(max-width: 730px)").matches
+      ? setOpen(true)
+      : setCollapsed((value) => !value)
 
   function onSend(text: string) {
     touch(conversationId, text)
     // Keep this Chat mounted (it is streaming); only the address changes.
     if (isNew)
-      window.history.replaceState(null, "", route(lang, `chat/${conversationId}`))
+      window.history.replaceState(
+        null,
+        "",
+        route(lang, `chat/${conversationId}`)
+      )
   }
 
   async function onDelete(entry: ConversationEntry) {
     const label = entry.title || t("cette discussion", "هذه المحادثة")
-    if (!window.confirm(t(`Supprimer « ${label} » ?`, `حذف «${label}»؟`))) return
+    if (!window.confirm(t(`Supprimer « ${label} » ?`, `حذف «${label}»؟`)))
+      return
     const response = await fetch(
       `/api/conversations/${encodeURIComponent(entry.id)}`,
       { method: "DELETE" }
@@ -62,14 +80,41 @@ export function ChatWorkspace({
     if (entry.id === conversationId) router.push(route(lang, "chat"))
   }
 
-  const history = (
+  const sidebar = (drawer: boolean) => (
     <>
-      <Link className="btn slate" href={route(lang, "chat")} onClick={() => setOpen(false)}>
-        <Plus size={16} aria-hidden="true" />
+      <div className="sidebar-top">
+        <Link
+          href={route(lang)}
+          className="brand-home"
+          aria-label={t("Accueil 9anounji", "الصفحة الرئيسية")}
+        >
+          <Wordmark />
+        </Link>
+        {!drawer && (
+          <button
+            type="button"
+            className="icon-button"
+            onClick={toggle}
+            aria-label={toggleLabel}
+            title={toggleLabel}
+          >
+            <PanelLeft className="flip-rtl" size={18} aria-hidden="true" />
+          </button>
+        )}
+      </div>
+      <Link
+        className="sidebar-action"
+        href={route(lang, "chat")}
+        onClick={() => setOpen(false)}
+      >
+        <SquarePen size={16} aria-hidden="true" />
         {t("Nouvelle discussion", "محادثة جديدة")}
       </Link>
-      <p className="kicker">{t("Récent", "المحادثات الأخيرة")}</p>
-      <nav className="session-list" aria-label={t("Discussions", "المحادثات")}>
+      <nav
+        className="session-list"
+        aria-label={t("Discussions récentes", "المحادثات الأخيرة")}
+      >
+        <p className="session-heading">{t("Récent", "المحادثات الأخيرة")}</p>
         {items.length === 0 && (
           <p className="session-empty">
             {t("Vos discussions apparaîtront ici.", "ستظهر محادثاتك هنا.")}
@@ -86,28 +131,81 @@ export function ChatWorkspace({
           />
         ))}
       </nav>
-      <Link className="history-demo" href={route(lang, "demo")}>
-        <Play size={14} aria-hidden="true" />
-        {t("Voir la démo", "شاهد العرض")}
-      </Link>
+      <div className="sidebar-links">
+        <Link className="sidebar-action" href={route(lang, "demo")}>
+          <Play size={15} aria-hidden="true" />
+          {t("Voir la démo", "شاهد العرض")}
+        </Link>
+        {user?.publicMetadata.role === "admin" && (
+          <Link className="sidebar-action" href={route(lang, "admin")}>
+            <ShieldCheck size={15} aria-hidden="true" />
+            {t("Administration", "الإدارة")}
+          </Link>
+        )}
+      </div>
+      <div className="sidebar-foot">
+        <UserButton />
+        <span className="sidebar-user" dir="auto">
+          {user?.fullName ||
+            user?.username ||
+            user?.emailAddresses[0]?.emailAddress}
+        </span>
+        <ThemeToggle label={t("Changer de thème", "تغيير المظهر")} />
+        <Link
+          className="icon-button"
+          href={route(alternate, path.split("/").slice(2).join("/"))}
+          lang={alternate}
+          aria-label={t("العربية", "Français")}
+          title={t("العربية", "Français")}
+        >
+          <Languages size={16} aria-hidden="true" />
+        </Link>
+      </div>
     </>
   )
+  const leading = (
+    <span className="chat-leading">
+      <button
+        type="button"
+        className="icon-button sidebar-toggle"
+        onClick={toggle}
+        aria-label={toggleLabel}
+        title={toggleLabel}
+      >
+        <PanelLeft className="flip-rtl" size={18} aria-hidden="true" />
+      </button>
+      <Link
+        className="icon-button sidebar-new"
+        href={route(lang, "chat")}
+        aria-label={t("Nouvelle discussion", "محادثة جديدة")}
+        title={t("Nouvelle discussion", "محادثة جديدة")}
+      >
+        <SquarePen size={17} aria-hidden="true" />
+      </Link>
+    </span>
+  )
   return (
-    <main id="main-content" className="assistant-workspace">
-      <aside className="history-panel">{history}</aside>
+    <main
+      id="main-content"
+      className="assistant-workspace"
+      data-sidebar={collapsed ? "closed" : "open"}
+    >
+      <aside
+        className="history-panel"
+        aria-label={t("Historique", "السجل")}
+        inert={collapsed}
+      >
+        {sidebar(false)}
+      </aside>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="history-drawer">
+          <DialogTitle className="sr-only">
+            {t("Historique", "السجل")}
+          </DialogTitle>
+          {sidebar(true)}
+        </DialogContent>
+      </Dialog>
       <div className="session-work">
-        <div className="mobile-history">
-          <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger className="btn outline">
-              <History aria-hidden="true" />
-              {t("Historique", "السجل")}
-            </DialogTrigger>
-            <DialogContent>
-              <DialogTitle>{t("Historique", "السجل")}</DialogTitle>
-              {history}
-            </DialogContent>
-          </Dialog>
-        </div>
         <div className="session-body">
           <Chat
             key={conversationId}
@@ -115,6 +213,7 @@ export function ChatWorkspace({
             restore={!isNew}
             onSend={onSend}
             initialQuery={isNew ? initialQuery : undefined}
+            leading={leading}
           />
         </div>
       </div>
@@ -161,7 +260,11 @@ function SessionRow({
         <button type="submit" aria-label={t("Enregistrer", "حفظ")}>
           <Check size={15} aria-hidden="true" />
         </button>
-        <button type="button" onClick={() => setEditing(false)} aria-label={t("Annuler", "إلغاء")}>
+        <button
+          type="button"
+          onClick={() => setEditing(false)}
+          aria-label={t("Annuler", "إلغاء")}
+        >
           <X size={15} aria-hidden="true" />
         </button>
       </form>
@@ -177,10 +280,16 @@ function SessionRow({
         <MessageSquare size={15} aria-hidden="true" />
         <span dir="auto">{title}</span>
       </Link>
-      <button onClick={() => setEditing(true)} aria-label={t(`Renommer ${title}`, `إعادة تسمية ${title}`)}>
+      <button
+        onClick={() => setEditing(true)}
+        aria-label={t(`Renommer ${title}`, `إعادة تسمية ${title}`)}
+      >
         <Pencil size={14} aria-hidden="true" />
       </button>
-      <button onClick={onDelete} aria-label={t(`Supprimer ${title}`, `حذف ${title}`)}>
+      <button
+        onClick={onDelete}
+        aria-label={t(`Supprimer ${title}`, `حذف ${title}`)}
+      >
         <Trash2 size={14} aria-hidden="true" />
       </button>
     </div>

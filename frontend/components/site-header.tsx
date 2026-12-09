@@ -21,6 +21,8 @@ export function SiteHeader() {
     window.addEventListener("scroll", onScroll, { passive: true })
     return () => window.removeEventListener("scroll", onScroll)
   }, [])
+  // The chat is its own full-screen app; its sidebar carries these controls.
+  if (/^chat(\/|$)/.test(page)) return null
   const alternate = lang === "ar" ? "fr" : "ar"
   // Keep Clerk's multi-step flows in their current locale until completion.
   const authPage = /^sign-(in|up)(\/|$)/.test(page)

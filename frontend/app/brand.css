@@ -131,7 +131,6 @@ select {
 .lang-link,
 .search-row,
 .search-row label,
-.history-demo,
 .chat-error,
 .source-reader header {
   display: flex;
@@ -855,7 +854,7 @@ html[lang="ar"] .collection h3 {
   margin-bottom: 12px;
 }
 .assistant-workspace {
-  height: calc(100dvh - 76px);
+  height: 100dvh;
   display: flex;
   background: var(--sheet);
   min-height: 0;
@@ -865,26 +864,154 @@ html[lang="ar"] .collection h3 {
   overflow-y: auto;
   padding: 24px 18px;
 }
-.history-panel {
-  width: clamp(190px, 18vw, 260px);
-  background: var(--wash-blue);
-  border-inline-end: 1px solid var(--line);
+/* ChatGPT-style app shell: the sidebar owns navigation, account and settings. */
+.history-panel,
+.history-drawer {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 22px;
+  gap: 4px;
 }
-.history-panel > .kicker {
+.history-panel {
+  flex: none;
+  width: 264px;
+  padding: 12px 10px 10px;
+  overflow: hidden;
+  background: var(--wash-blue);
+  border-inline-end: 1px solid var(--line);
+  transition:
+    margin-inline-start 0.32s var(--ease-fluid),
+    visibility 0s linear 0s;
+}
+.assistant-workspace[data-sidebar="closed"] .history-panel {
+  margin-inline-start: -264px;
+  visibility: hidden;
+  transition:
+    margin-inline-start 0.32s var(--ease-fluid),
+    visibility 0s linear 0.32s;
+}
+.history-drawer {
+  max-height: 86dvh;
+}
+.sidebar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px 10px;
+}
+.sidebar-top .wordmark {
+  width: 112px;
+}
+.icon-button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
   color: var(--soft);
-  margin-bottom: -14px;
+  transition:
+    background 0.15s var(--ease-fluid),
+    color 0.15s var(--ease-fluid);
+}
+.icon-button:hover,
+.sidebar-action:hover,
+.session-row a:hover {
+  background: color-mix(in oklch, var(--ink) 7%, transparent);
+  color: var(--ink);
+}
+html[dir="rtl"] .flip-rtl {
+  transform: scaleX(-1);
+}
+.sidebar-action {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  font-weight: 560;
+  transition:
+    background 0.15s var(--ease-fluid),
+    transform 0.15s var(--ease-fluid);
+}
+.sidebar-action:active {
+  transform: scale(0.98);
 }
 .session-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   display: grid;
-  gap: 6px;
+  gap: 2px;
   align-content: start;
+  margin-top: 14px;
+  padding-bottom: 12px;
 }
-.session-row a,
-.history-demo {
+.session-heading {
+  padding: 0 10px 6px;
+  color: var(--soft);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.sidebar-links {
+  display: grid;
+  gap: 2px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.sidebar-links .sidebar-action {
+  font-weight: 450;
+  color: var(--soft);
+}
+.sidebar-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 4px 0;
+}
+.sidebar-user {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.84rem;
+  font-weight: 560;
+}
+/* Clerk's root box is full-width app-wide; here it sits beside the name. */
+.sidebar-foot .account-widget {
+  width: auto;
+  flex: none;
+}
+.sidebar-foot .theme-toggle {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+}
+.chat-leading {
+  display: flex;
+  gap: 2px;
+  margin-inline-start: -8px;
+}
+/* Desktop: the top-bar controls appear only once the sidebar is closed. */
+.assistant-workspace[data-sidebar="open"] .chat-leading {
+  display: none;
+}
+@media (max-width: 730px) {
+  .assistant-workspace[data-sidebar] .chat-leading {
+    display: flex;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .history-panel,
+  .assistant-workspace[data-sidebar="closed"] .history-panel {
+    transition: none;
+  }
+}
+.session-row a {
   font-size: 0.86rem;
   display: flex;
   align-items: center;
@@ -897,8 +1024,7 @@ html[lang="ar"] .collection h3 {
     color 0.15s var(--ease-fluid),
     transform 0.15s var(--ease-fluid);
 }
-.session-row a:active,
-.history-demo:active {
+.session-row a:active {
   transform: scale(0.98);
 }
 .session-row {
@@ -953,6 +1079,7 @@ html[lang="ar"] .collection h3 {
   flex-shrink: 0;
 }
 .session-list span {
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -980,16 +1107,43 @@ html[lang="ar"] .collection h3 {
   padding: 18px clamp(14px, 2vw, 32px);
 }
 .chat-top {
-  border-bottom: 1px solid var(--line);
+  min-height: 56px;
+  padding-block: 10px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 10px;
 }
+.chat-heading {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
 .chat-top h1 {
-  font-size: clamp(1.35rem, 2.3vw, 2rem);
-  font-weight: 630;
-  letter-spacing: -0.035em;
+  font-size: 1.02rem;
+  font-weight: 620;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+}
+.chat-top p {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* A fresh chat: greeting and composer sit together in the middle, like
+   ChatGPT; after the first message the composer docks at the bottom. */
+.chat-center[data-empty] .chat-stage {
+  justify-content: center;
+  padding-bottom: 8vh;
+}
+.chat-center[data-empty] .chat-thread {
+  flex: 0 0 auto;
+}
+.chat-center[data-empty] .composer-wrap {
+  width: 100%;
+  max-width: 48rem;
+  margin-inline: auto;
 }
 .chat-top p,
 .welcome p,
@@ -1001,7 +1155,7 @@ html[lang="ar"] .collection h3 {
   padding-inline: clamp(14px, 2vw, 32px);
   max-width: 56rem;
 }
-.chat-thread .group-\[\.is-user\]\:bg-secondary {
+.chat-thread .is-user .group-\[\.is-user\]\:bg-secondary {
   background: var(--wash-blue);
 }
 .welcome {
@@ -1099,6 +1253,12 @@ html[lang="ar"] .welcome h2 {
   overflow: hidden;
   font-size: 0.8rem;
 }
+.source-open {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
 .source-open,
 .citation-button {
   border-radius: 6px;
@@ -1107,10 +1267,91 @@ html[lang="ar"] .welcome h2 {
   background: var(--sheet);
 }
 .citation-button {
-  background: var(--wash-sage-strong);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--wash-sage);
+  border: 1px solid var(--line);
   text-align: start;
   max-width: 100%;
   overflow-wrap: anywhere;
+  transition: background 0.15s var(--ease-fluid);
+}
+.citation-button:hover {
+  background: var(--wash-sage-strong);
+}
+.message-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+}
+/* Numbered citations: the same number in the answer, the message's source
+   list and the Sources panel. */
+.citation-number,
+.citation-chip {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.3rem;
+  height: 1.3rem;
+  padding-inline: 4px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  background: var(--wash-sage-strong);
+  color: var(--ink);
+}
+.citation-chip {
+  vertical-align: 0.12em;
+  margin-inline: 2px;
+  cursor: pointer;
+  transition:
+    background 0.15s var(--ease-fluid),
+    color 0.15s var(--ease-fluid);
+}
+.citation-chip:hover,
+.citation-chip[data-popup-open] {
+  background: var(--sage-fill);
+  color: #fff;
+}
+.citation-preview {
+  display: grid;
+  gap: 6px;
+  width: min(22rem, 86vw);
+  border-radius: 12px;
+  background: var(--sheet);
+  color: var(--ink);
+}
+.citation-origin,
+.source-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--soft);
+  font-size: 0.76rem;
+}
+.citation-preview strong {
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+.citation-preview p {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--soft);
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+.source-count {
+  margin-inline-start: 8px;
+  color: var(--soft);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 .source-reader {
   margin: auto;
@@ -1146,7 +1387,6 @@ html[lang="ar"] .welcome h2 {
 .source-reader .btn {
   margin-top: 16px;
 }
-.mobile-history,
 .mobile-sources {
   display: none;
 }
@@ -1673,12 +1913,6 @@ html[lang="ar"] .step-num {
   .history-panel {
     display: none;
   }
-  .mobile-history {
-    display: block;
-    padding: 6px 12px;
-    border-bottom: 1px solid var(--line);
-  }
-  .mobile-history .btn,
   .mobile-sources .btn {
     min-height: 31px;
     padding: 4px 8px;
@@ -1690,14 +1924,12 @@ html[lang="ar"] .step-num {
   .source-strip {
     gap: 8px 12px;
   }
-  .assistant-workspace {
-    height: calc(100dvh - 92px);
-  }
+
   .chat-top {
     padding: 8px 12px;
   }
   .chat-top p {
-    font-size: 0.75rem;
+    display: none;
   }
   .chat-column {
     gap: 12px;

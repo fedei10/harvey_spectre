@@ -21,6 +21,11 @@ import {
 } from "@/components/ai-elements/message"
 import { Shimmer } from "@/components/ai-elements/shimmer"
 import {
+  HoverCard,
+  HoverCardContent,
+  HoverCardTrigger,
+} from "@/components/ui/hover-card"
+import {
   Tool,
   ToolContent,
   ToolHeader,
@@ -33,9 +38,18 @@ import { Mascot } from "./brand"
 import { useLanguage } from "@/lib/use-language"
 import { messageSources, type ChatSource } from "@/lib/chat-sources"
 import { toolSummary, toolTitle } from "@/lib/chat-tools"
+import { CITATION_TAG, linkCitations } from "@/lib/chat-citations"
+
+/** The conversation's sources in Sources-panel order: source n is sources[n - 1]. */
+export const Citations = React.createContext<{
+  sources: ChatSource[]
+  onRead: (source: ChatSource) => void
+}>({ sources: [], onRead: () => {} })
+
+const citationTags = { [CITATION_TAG]: ["n"] }
+const citationComponents = { [CITATION_TAG]: CitationChip }
 
 export function ChatMessage({
-  onRead,
   message,
   question,
   conversationId,
@@ -46,12 +60,13 @@ export function ChatMessage({
   /** The user message this reply answers; sent along with feedback. */
   question?: string
   conversationId: string
-  onRead: (source: ChatSource) => void
   /** Only set on the latest reply while nothing is running. */
   onRegenerate?: () => void
   isStreaming?: boolean
 }) {
   const { t } = useLanguage()
+  const { sources, onRead } = React.useContext(Citations)
+  const numbers = new Map(sources.map((s, i) => [s.id, i + 1]))
   if (message.role === "user")
     return (
       <Message from="user">
@@ -111,15 +126,35 @@ export function ChatMessage({
       })}
       {message.text && (
         <MessageContent className="w-full text-[15px] leading-7">
-          <MessageResponse isAnimating={isStreaming}>{message.text}</MessageResponse>
+          <MessageResponse
+            isAnimating={isStreaming}
+            dir="auto"
+            allowedTags={citationTags}
+            components={citationComponents}
+          >
+            {linkCitations(message.text, numbers)}
+          </MessageResponse>
         </MessageContent>
       )}
-      {messageSources(message).map((s) => (
-        <button className="citation-button" key={s.id} onClick={() => onRead(s)}>
-          <ArrowUpRightIcon className="size-3.5 shrink-0" aria-hidden="true" />
-          <bdi>{s.title}</bdi>
-        </button>
-      ))}
+      {done && messageSources(message).length > 0 && (
+        <ol
+          className="message-sources"
+          aria-label={t("Sources de la réponse", "مصادر الإجابة")}
+        >
+          {messageSources(message).map((s) => (
+            <li key={s.id}>
+              <button className="citation-button" onClick={() => onRead(s)}>
+                <span className="citation-number">{numbers.get(s.id)}</span>
+                <bdi>{s.title}</bdi>
+                <ArrowUpRightIcon
+                  className="size-3.5 shrink-0"
+                  aria-hidden="true"
+                />
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
       {(done || onRegenerate) && (
         <MessageActions>
           {done && <CopyAction text={message.text} />}
@@ -144,7 +179,13 @@ export function ChatMessage({
   )
 }
 
-function Timestamp({ at, className = "" }: { at?: number; className?: string }) {
+function Timestamp({
+  at,
+  className = "",
+}: {
+  at?: number
+  className?: string
+}) {
   const { lang } = useLanguage()
   if (!at) return null
   const date = new Date(at)
@@ -232,8 +273,48 @@ function Feedback({
         aria-pressed={rating === -1}
         onClick={() => rate(-1)}
       >
-        <ThumbsDownIcon className={rating === -1 ? "fill-current" : undefined} />
+        <ThumbsDownIcon
+          className={rating === -1 ? "fill-current" : undefined}
+        />
       </MessageAction>
     </>
+  )
+}
+
+/** A numbered chip in the answer: preview on hover or focus, reader on click. */
+function CitationChip({ n }: { n?: string }) {
+  const { t } = useLanguage()
+  const { sources, onRead } = React.useContext(Citations)
+  const number = Number(n)
+  const source = sources[number - 1]
+  if (!source) return null
+  const origin = source.url
+    ? new URL(source.url).hostname
+    : t("Corpus juridique", "المجموعة القانونية")
+  return (
+    <HoverCard>
+      <HoverCardTrigger
+        delay={200}
+        closeDelay={120}
+        render={
+          <button
+            type="button"
+            className="citation-chip"
+            onClick={() => onRead(source)}
+            aria-label={`${t("Source", "المصدر")} ${number} : ${source.title}`}
+          />
+        }
+      >
+        {number}
+      </HoverCardTrigger>
+      <HoverCardContent side="top" className="citation-preview">
+        <span className="citation-origin">
+          <span className="citation-number">{number}</span>
+          {source.reference || origin}
+        </span>
+        <strong dir="auto">{source.title}</strong>
+        {source.excerpt && <p dir="auto">{source.excerpt}</p>}
+      </HoverCardContent>
+    </HoverCard>
   )
 }

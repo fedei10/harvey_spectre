@@ -8,7 +8,8 @@ from psycopg_pool import AsyncConnectionPool
 
 from app.ai_engineering.legal_rag.legal_graph import Instrument, LegalGraph, Relation
 
-SETUP_SQL = """
+SETUP_SQL = (
+    """
 CREATE TABLE IF NOT EXISTS legal_instruments (
     id text PRIMARY KEY,
     type text NOT NULL,
@@ -20,6 +21,8 @@ CREATE TABLE IF NOT EXISTS legal_instruments (
     corpus text NOT NULL,
     first_chunk text NOT NULL
 );
+""",
+    """
 CREATE TABLE IF NOT EXISTS legal_relations (
     source text NOT NULL,
     target text NOT NULL,
@@ -30,8 +33,11 @@ CREATE TABLE IF NOT EXISTS legal_relations (
     evidence text NOT NULL,
     PRIMARY KEY (source, target, kind, article, evidence)
 );
+""",
+    """
 CREATE INDEX IF NOT EXISTS legal_relations_target ON legal_relations (target, kind)
-"""
+""",
+)
 
 UPSERT_INSTRUMENT = """
 INSERT INTO legal_instruments VALUES (%(id)s, %(type)s, %(number)s, %(signed)s, %(title)s, %(year)s, %(issue)s, %(corpus)s, %(first_chunk)s)
@@ -60,7 +66,8 @@ class LegalGraphStore:
 
     async def setup(self) -> None:
         async with self._pool.connection() as conn:
-            await conn.execute(SETUP_SQL)
+            for statement in SETUP_SQL:
+                await conn.execute(statement)
 
     async def save(self, graph: LegalGraph) -> None:
         async with self._pool.connection() as conn, conn.cursor() as cursor:

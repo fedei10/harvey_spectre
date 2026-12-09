@@ -1,5 +1,5 @@
 "use client"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import {
   AssistantRuntimeProvider,
   ThreadPrimitive,
@@ -14,7 +14,7 @@ import {
   ConversationEmptyState,
   ConversationScrollButton,
 } from "@/components/ai-elements/conversation"
-import { ChatMessage } from "./chat-message"
+import { ChatMessage, Citations } from "./chat-message"
 import { PromptForm } from "./prompt-form"
 import { Suggestions } from "./suggestions"
 import { Mascot } from "./brand"
@@ -39,11 +39,14 @@ export function Chat({
   restore,
   onSend,
   initialQuery,
+  leading,
 }: {
   conversationId: string
   restore: boolean
   onSend: (text: string) => void
   initialQuery?: string
+  /** Sidebar controls the workspace puts at the start of the top bar. */
+  leading?: ReactNode
 }) {
   const { t } = useLanguage()
   const {
@@ -98,86 +101,24 @@ export function Chat({
   const panel = <SourcesPanel sources={sources} onRead={onRead} />
   const items = new Map(messages.map((m, i) => [m.id, i]))
   const lastReply = messages.findLastIndex((m) => m.role === "assistant")
+  const empty = !loading && messages.length === 0
   return (
     <AssistantRuntimeProvider runtime={runtime}>
-      <section className="chat-center">
-        <header className="chat-top">
-          <div>
-            <h1>{t("Agent juridique IA", "مساعد قانوني بالذكاء الاصطناعي")}</h1>
-            <p>
-              {t(
-                "Corpus juridique · Recherche web · Réponses sourcées",
-                "بحث في النصوص القانونية وعلى الويب · إجابات موثّقة"
-              )}
-            </p>
-          </div>
-          <div className="mobile-sources">
-            <Dialog open={mobileSources} onOpenChange={setMobileSources}>
-              <DialogTrigger className="btn outline">
-                <BookOpen />
-                {t("Sources", "المصادر")} ({sources.length})
-              </DialogTrigger>
-              <DialogContent className="max-h-[80dvh] overflow-auto">
-                <DialogTitle className="sr-only">
-                  {t("Sources", "المصادر")}
-                </DialogTitle>
-                {panel}
-              </DialogContent>
-            </Dialog>
-          </div>
-        </header>
-        <ThreadPrimitive.Root className="flex min-h-0 flex-1 flex-col">
-          <Conversation className="chat-thread min-h-0">
-            <ConversationContent className="chat-column">
-              {loading && (
-                <p className="research-status" role="status">
-                  <Spinner aria-hidden="true" />
-                  {t("Chargement de la discussion…", "جارٍ تحميل المحادثة…")}
-                </p>
-              )}
-              {!loading && (
-                <ThreadPrimitive.Empty>
-                  <ConversationEmptyState className="welcome">
-                    <Mascot size={62} />
-                    <h2>{t("Quelle est votre question ?", "ما هو سؤالك؟")}</h2>
-                    <p>
-                      {t(
-                        "Recherchez un texte, un article ou une référence du JORT.",
-                        "ابحث عن نص أو فصل أو مرجع في الرائد الرسمي."
-                      )}
-                    </p>
-                    <Suggestions disabled={busy} onSelect={send} />
-                  </ConversationEmptyState>
-                </ThreadPrimitive.Empty>
-              )}
-              <ThreadPrimitive.Messages>
-                {({ message }) => {
-                  const i = items.get(message.id)
-                  if (i === undefined) return null
-                  const m = messages[i]
-                  const asked = messages
-                    .slice(0, i)
-                    .findLast((p) => p.role === "user")
-                  return (
-                    <ChatMessage
-                      message={m}
-                      question={asked?.text}
-                      conversationId={conversationId}
-                      isStreaming={m.state === "writing"}
-                      onRegenerate={
-                        i === lastReply && !busy ? regenerate : undefined
-                      }
-                      onRead={onRead}
-                    />
-                  )
-                }}
-              </ThreadPrimitive.Messages>
-              {status === "submitted" && (
-                <p className="research-status" role="status">
-                  {t("9anounji prépare sa réponse…", "قانونجي يعدّ الإجابة…")}
-                </p>
-              )}
-            </ConversationContent>
+      <Citations.Provider value={{ sources, onRead }}>
+        <section className="chat-center" data-empty={empty || undefined}>
+          <header className="chat-top">
+            {leading}
+            <div className="chat-heading">
+              <h1>
+                {t("Agent juridique IA", "مساعد قانوني بالذكاء الاصطناعي")}
+              </h1>
+              <p>
+                {t(
+                  "Corpus juridique · Recherche web · Réponses sourcées",
+                  "بحث في النصوص القانونية وعلى الويب · إجابات موثّقة"
+                )}
+              </p>
+            </div>
             {messages.length > 0 && (
               <ConversationDownload
                 messages={messages.map((m) => ({
@@ -192,47 +133,122 @@ export function Chat({
                 filename="9anounji.md"
                 aria-label={t("Télécharger la discussion", "تنزيل المحادثة")}
                 disabled={busy}
+                className="static shrink-0"
               />
             )}
-            <ConversationScrollButton
-              aria-label={t("Dernier message", "آخر رسالة")}
-            />
-          </Conversation>
-          <div className="composer-wrap">
-            {error && (
-              <div role="alert" className="chat-error">
-                <span>{error.message}</span>
-                <span className="flex items-center gap-1">
-                  {messages.some((m) => m.role === "user") && (
-                    <button
-                      className="btn outline"
-                      onClick={() => {
-                        clearError()
-                        void regenerate()
-                      }}
-                    >
-                      <RefreshCw size={14} aria-hidden="true" />
-                      {t("Réessayer", "إعادة المحاولة")}
-                    </button>
-                  )}
-                  <button onClick={clearError} aria-label={t("Fermer", "إغلاق")}>
-                    <X size={16} />
-                  </button>
-                </span>
+            {sources.length > 0 && (
+              <div className="mobile-sources">
+                <Dialog open={mobileSources} onOpenChange={setMobileSources}>
+                  <DialogTrigger className="btn outline">
+                    <BookOpen />
+                    {t("Sources", "المصادر")} ({sources.length})
+                  </DialogTrigger>
+                  <DialogContent className="max-h-[80dvh] overflow-auto">
+                    <DialogTitle className="sr-only">
+                      {t("Sources", "المصادر")}
+                    </DialogTitle>
+                    {panel}
+                  </DialogContent>
+                </Dialog>
               </div>
             )}
-            <PromptForm status={status} onSubmit={send} onStop={stop} />
-            <small>
-              {t(
-                "Vérifiez les références dans les publications officielles.",
-                "تحقّق من المراجع في المنشورات الرسمية."
+          </header>
+          <ThreadPrimitive.Root className="chat-stage flex min-h-0 flex-1 flex-col">
+            <Conversation className="chat-thread min-h-0">
+              <ConversationContent className="chat-column">
+                {loading && (
+                  <p className="research-status" role="status">
+                    <Spinner aria-hidden="true" />
+                    {t("Chargement de la discussion…", "جارٍ تحميل المحادثة…")}
+                  </p>
+                )}
+                {!loading && (
+                  <ThreadPrimitive.Empty>
+                    <ConversationEmptyState className="welcome">
+                      <Mascot size={62} />
+                      <h2>
+                        {t("Quelle est votre question ?", "ما هو سؤالك؟")}
+                      </h2>
+                      <p>
+                        {t(
+                          "Recherchez un texte, un article ou une référence du JORT.",
+                          "ابحث عن نص أو فصل أو مرجع في الرائد الرسمي."
+                        )}
+                      </p>
+                      <Suggestions disabled={busy} onSelect={send} />
+                    </ConversationEmptyState>
+                  </ThreadPrimitive.Empty>
+                )}
+                <ThreadPrimitive.Messages>
+                  {({ message }) => {
+                    const i = items.get(message.id)
+                    if (i === undefined) return null
+                    const m = messages[i]
+                    const asked = messages
+                      .slice(0, i)
+                      .findLast((p) => p.role === "user")
+                    return (
+                      <ChatMessage
+                        message={m}
+                        question={asked?.text}
+                        conversationId={conversationId}
+                        isStreaming={m.state === "writing"}
+                        onRegenerate={
+                          i === lastReply && !busy ? regenerate : undefined
+                        }
+                      />
+                    )
+                  }}
+                </ThreadPrimitive.Messages>
+                {status === "submitted" && (
+                  <p className="research-status" role="status">
+                    {t("9anounji prépare sa réponse…", "قانونجي يعدّ الإجابة…")}
+                  </p>
+                )}
+              </ConversationContent>
+              <ConversationScrollButton
+                aria-label={t("Dernier message", "آخر رسالة")}
+              />
+            </Conversation>
+            <div className="composer-wrap">
+              {error && (
+                <div role="alert" className="chat-error">
+                  <span>{error.message}</span>
+                  <span className="flex items-center gap-1">
+                    {messages.some((m) => m.role === "user") && (
+                      <button
+                        className="btn outline"
+                        onClick={() => {
+                          clearError()
+                          void regenerate()
+                        }}
+                      >
+                        <RefreshCw size={14} aria-hidden="true" />
+                        {t("Réessayer", "إعادة المحاولة")}
+                      </button>
+                    )}
+                    <button
+                      onClick={clearError}
+                      aria-label={t("Fermer", "إغلاق")}
+                    >
+                      <X size={16} />
+                    </button>
+                  </span>
+                </div>
               )}
-            </small>
-          </div>
-        </ThreadPrimitive.Root>
-      </section>
-      <aside className="source-panel">{panel}</aside>
-      <SourceReader source={selected} onClose={() => setSelected(null)} />
+              <PromptForm status={status} onSubmit={send} onStop={stop} />
+              <small>
+                {t(
+                  "Vérifiez les références dans les publications officielles.",
+                  "تحقّق من المراجع في المنشورات الرسمية."
+                )}
+              </small>
+            </div>
+          </ThreadPrimitive.Root>
+        </section>
+        {sources.length > 0 && <aside className="source-panel">{panel}</aside>}
+        <SourceReader source={selected} onClose={() => setSelected(null)} />
+      </Citations.Provider>
     </AssistantRuntimeProvider>
   )
 }

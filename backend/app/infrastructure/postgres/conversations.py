@@ -8,7 +8,8 @@ from psycopg_pool import AsyncConnectionPool
 
 TITLE_LENGTH = 80
 
-SETUP_SQL = """
+SETUP_SQL = (
+    """
 CREATE TABLE IF NOT EXISTS chat_conversations (
     user_id text NOT NULL,
     conversation_id text NOT NULL,
@@ -17,9 +18,12 @@ CREATE TABLE IF NOT EXISTS chat_conversations (
     updated_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (user_id, conversation_id)
 );
+""",
+    """
 CREATE INDEX IF NOT EXISTS chat_conversations_recent
     ON chat_conversations (user_id, updated_at DESC)
-"""
+""",
+)
 
 # The first question names the conversation; later turns only bump it.
 TOUCH_SQL = """
@@ -53,7 +57,8 @@ class ConversationStore:
 
     async def setup(self) -> None:
         async with self._pool.connection() as conn:
-            await conn.execute(SETUP_SQL)
+            for statement in SETUP_SQL:
+                await conn.execute(statement)
 
     async def touch(self, *, user_id: str, conversation_id: str, message: str) -> None:
         async with self._pool.connection() as conn:
