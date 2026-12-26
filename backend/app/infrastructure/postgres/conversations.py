@@ -68,10 +68,8 @@ class ConversationStore:
         async with self._pool.connection() as conn:
             cursor = await conn.execute(LIST_SQL, (user_id, limit))
             rows = await cursor.fetchall()
-        return [
-            {"conversation_id": cid, "title": title, "updated_at": updated}
-            for cid, title, updated in rows
-        ]
+        # The shared pool uses dict_row; unpacking a row would yield column names.
+        return [dict(row) for row in rows]
 
     async def rename(self, *, user_id: str, conversation_id: str, title: str) -> bool:
         async with self._pool.connection() as conn:

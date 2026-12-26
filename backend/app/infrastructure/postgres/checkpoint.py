@@ -62,6 +62,8 @@ async def postgres_checkpointer(*, setup: bool = False) -> AsyncIterator[AsyncPo
         max_idle=300,
         max_lifetime=1800,
         timeout=10,
+        # Neon closes idle connections; test one before handing it to a request.
+        check=AsyncConnectionPool.check_connection,
         open=False,
         kwargs={
             "autocommit": True,

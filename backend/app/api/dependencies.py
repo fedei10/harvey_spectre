@@ -12,6 +12,10 @@ def optional_conversation_store(request: Request):
     return getattr(request.app.state, "conversations", None)
 
 
+def optional_signal_store(request: Request):
+    return getattr(request.app.state, "signals", None)
+
+
 def get_conversation_store(request: Request):
     store = optional_conversation_store(request)
     if store is None:

@@ -13,6 +13,7 @@ from app.api.dependencies import (
     get_feedback_store,
     get_graph,
     optional_conversation_store,
+    optional_signal_store,
 )
 from app.core.config import settings
 from app.schemas.chat import (
@@ -37,6 +38,7 @@ router = APIRouter(dependencies=[Depends(current_user)])
 Graph = Annotated[Any, Depends(get_graph)]
 ConversationId = Annotated[str, Path(min_length=1, max_length=200)]
 Conversations = Annotated[Any, Depends(get_conversation_store)]
+Signals = Annotated[Any, Depends(optional_signal_store)]
 MaybeConversations = Annotated[Any, Depends(optional_conversation_store)]
 
 
@@ -79,7 +81,7 @@ async def chat_endpoint(
 
 @router.post("/chat/stream", dependencies=[Depends(chat_rate_limit)])
 async def chat_stream_endpoint(
-    chat_request: ChatRequest, graph: Graph, user: User, store: MaybeConversations
+    chat_request: ChatRequest, graph: Graph, user: User, store: MaybeConversations, signals: Signals
 ):
     """Stream backend-owned SSE events, preserving conversation memory."""
     key = settings.FREELLMAPI_API_KEY
@@ -90,7 +92,7 @@ async def chat_stream_endpoint(
     return StreamingResponse(
         stream_chat(graph, chat_request.message, conversation_id,
             chat_request.model, user_id=user["id"],
-            regenerate=chat_request.regenerate),
+            regenerate=chat_request.regenerate, gap_store=signals),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache, no-transform",

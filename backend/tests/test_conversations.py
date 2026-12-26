@@ -1,7 +1,7 @@
 import asyncio
 import unittest
 from datetime import datetime, timezone
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage, HumanMessage
@@ -9,7 +9,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 from app.ai_engineering.agent.graph import build_graph
 from app.api.v1.chatbot import _record
-from app.infrastructure.postgres.conversations import title_from
+from app.infrastructure.postgres.conversations import ConversationStore, title_from
 from app.main import app
 from app.services.chat import drop_last_turn
 from tests.test_agent_tools import signed_in
@@ -99,3 +99,13 @@ class RecordTests(unittest.IsolatedAsyncioTestCase):
     def test_title_collapses_whitespace_and_is_bounded(self):
         self.assertEqual(title_from("  Mon   bail\n expire "), "Mon bail expire")
         self.assertEqual(len(title_from("x" * 500)), 80)
+
+
+class ConversationStoreTests(unittest.IsolatedAsyncioTestCase):
+    async def test_list_reads_the_dict_rows_of_the_shared_pool(self):
+        row = {"conversation_id": "c1", "title": "Bail", "updated_at": datetime(2026, 1, 2)}
+        conn = AsyncMock()
+        conn.execute.return_value.fetchall.return_value = [row]
+        pool = MagicMock()
+        pool.connection.return_value.__aenter__.return_value = conn
+        self.assertEqual(await ConversationStore(pool).list(user_id="alice"), [row])

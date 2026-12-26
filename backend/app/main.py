@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.infrastructure.telemetry import RequestTelemetry, RetrievalTelemetry, tracing
 from app.api import system
 from app.api.v1 import chatbot, health
 
@@ -38,6 +39,7 @@ from app.infrastructure.elasticsearch.client import (
 )
 from app.infrastructure.postgres.conversations import ConversationStore
 from app.infrastructure.postgres.feedback import FeedbackStore
+from app.infrastructure.postgres.signals import SignalStore
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
 
@@ -83,6 +85,7 @@ async def lifespan(app: FastAPI):
         if elasticsearch_settings.LEGAL_SEARCH_CACHE_SECONDS > 0:
             retriever = CachedRetriever(retriever, ttl=elasticsearch_settings.LEGAL_SEARCH_CACHE_SECONDS)
 
+        retriever = RetrievalTelemetry(retriever, app.state.retrieval_metrics)
         if elasticsearch_settings.LEGAL_RESEARCH_GRADING:
             retriever = GradedRetriever(retriever)
 
@@ -102,18 +105,23 @@ async def lifespan(app: FastAPI):
             # offline savers have none.
             app.state.feedback = None
             app.state.conversations = None
+            app.state.signals = None
             if isinstance(saver, AsyncPostgresSaver):
                 app.state.feedback = FeedbackStore(saver.conn)
                 await app.state.feedback.setup()
                 app.state.conversations = ConversationStore(saver.conn)
                 await app.state.conversations.setup()
+                app.state.signals = SignalStore(saver.conn)
+                await app.state.signals.setup()
 
             app.state.graph = build_graph(
                 checkpointer=saver,
                 tools=tools,
             )
 
-            yield
+            with tracing() as tracer:
+                app.state.tracer = tracer
+                yield
 
     finally:
 
@@ -140,3 +148,4 @@ app.include_router(
 )
 
 app.include_router(system.router)
+app.add_middleware(RequestTelemetry)

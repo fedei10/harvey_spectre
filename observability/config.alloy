@@ -1,0 +1,54 @@
+prometheus.exporter.unix "ubuntu" {
+  set_collectors = ["textfile"]
+  textfile {
+    directory = "/host"
+  }
+}
+prometheus.scrape "host" {
+  targets = prometheus.exporter.unix.ubuntu.targets
+  scrape_interval = "15s"
+  forward_to = [prometheus.remote_write.local.receiver]
+}
+prometheus.remote_write "local" {
+  endpoint {
+    url = "http://prometheus:9090/api/v1/write"
+  }
+}
+discovery.docker "app" {
+  host = "unix:///var/run/docker.sock"
+  refresh_interval = "10s"
+  filter {
+    name = "name"
+    values = ["harvey-backend", "harvey-frontend"]
+  }
+}
+loki.source.docker "app" {
+  host = "unix:///var/run/docker.sock"
+  targets = discovery.docker.app.targets
+  labels = {job = "harvey"}
+  forward_to = [loki.process.safe.receiver]
+}
+loki.process "safe" {
+  stage.regex {
+    expression = `^(?:INFO:\s+)?(?P<record>\{"source":"harvey","service":"(?:backend|frontend)",.*\})\s*$`
+  }
+  stage.labels {
+    values = { accepted_record = "record" }
+  }
+  stage.match {
+    selector = "{job=\"harvey\",accepted_record=\"\"}"
+    action = "drop"
+  }
+  stage.output {
+    source = "record"
+  }
+  stage.label_drop {
+    values = ["accepted_record"]
+  }
+  forward_to = [loki.write.local.receiver]
+}
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

@@ -1,0 +1,65 @@
+name: harvey-monitor
+x-runtime: &runtime
+  restart: unless-stopped
+  logging:
+    driver: local
+    options: {max-size: "5m", max-file: "2"}
+services:
+  grafana:
+    <<: *runtime
+    image: grafana/grafana:13.4.1
+    ports: ["127.0.0.1:3030:3000"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      DASHBOARDS: /etc/harvey
+    volumes:
+      - ./provisioning:/etc/grafana/provisioning:ro
+      - ./dashboards:/etc/harvey:ro
+      - grafana:/var/lib/grafana
+  loki:
+    <<: *runtime
+    image: grafana/loki:3.7.11
+    ports: ["127.0.0.1:3100:3100"]
+    command: ["-config.file=/etc/loki/harvey.yaml"]
+    volumes:
+      - ./loki.yaml:/etc/loki/harvey.yaml:ro
+    tmpfs:
+      - /loki:size=384m,uid=10001,gid=10001
+  prometheus:
+    <<: *runtime
+    image: prom/prometheus:v3.17.0
+    ports: ["127.0.0.1:9090:9090"]
+    command:
+      - --config.file=/etc/prometheus/harvey.yml
+      - --web.enable-remote-write-receiver
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=12h
+      - --storage.tsdb.retention.size=256MB
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/harvey.yml:ro
+    tmpfs:
+      - /prometheus:size=512m,uid=65534,gid=65534
+  alloy:
+    <<: *runtime
+    image: grafana/alloy:v1.23.0
+    command: ["run", "--disable-reporting", "--storage.path=/var/lib/alloy", "/etc/alloy/config.alloy"]
+    volumes:
+      - ./config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ${HOME}/.local/share/harvey-host:/host:ro
+    tmpfs:
+      - /var/lib/alloy:size=192m
+  archive:
+    <<: *runtime
+    image: python:3.13-alpine
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    command: ["python", "-u", "/archive.py"]
+    volumes:
+      - ./archive.py:/archive.py:ro
+      - ./outbox:/archives
+volumes:
+  grafana:

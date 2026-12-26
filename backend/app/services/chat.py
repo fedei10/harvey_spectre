@@ -1,5 +1,10 @@
+import asyncio
 import json
 import logging
+import re
+import time
+
+from app.infrastructure.telemetry import TOOLS, event, graph_run
 from collections.abc import AsyncIterator
 from uuid import uuid4
 
@@ -11,9 +16,22 @@ from langchain_core.messages import (
     ToolMessage,
 )
 
+from app.ai_engineering.legal_rag.improvement import turn_signals
 from app.services.chat_errors import chat_error
 
 logger = logging.getLogger(__name__)
+
+CITATION = re.compile(r"[\w-]+(?:/[\w.-]+)+(?::\w+)*:L\d+:\d+")
+
+
+def unseen_citations(messages) -> list[str]:
+    """Citations in the last answer that nothing earlier in the conversation showed."""
+    if not messages or not isinstance(messages[-1], AIMessage):
+        return []
+    shown = " ".join(f"{m.text} {getattr(m, 'artifact', None) or ''}" for m in messages[:-1])
+    # Some models write ids with typographic hyphens (U+2010-2012).
+    answer = re.sub("[\u2010-\u2012]", "-", messages[-1].text)
+    return sorted(set(CITATION.findall(answer)) - set(CITATION.findall(shown)))
 
 
 def _config(conversation_id: str, user_id: str | None) -> dict:
@@ -64,12 +82,26 @@ async def run_chat(
 
     result = await graph.ainvoke(
         {"messages": [HumanMessage(content=message)], "model": model},
-        _config(conversation_id, user_id),
+        {**_config(conversation_id, user_id), **graph_run()},
     )
     response = result["messages"][-1].text
     if not response.strip():
         raise ValueError("The model returned an empty chat response.")
     return response, conversation_id
+
+
+async def record_gaps(graph, store, message: str, conversation_id: str, user_id: str | None) -> None:
+    """Note what the index could not answer. Never affects the reply."""
+    if store is None:
+        return
+    try:
+        async with asyncio.timeout(3):
+            messages = (await graph.aget_state(_config(conversation_id, user_id))).values.get("messages", [])
+            start = next(i for i in range(len(messages) - 1, -1, -1) if isinstance(messages[i], HumanMessage))
+            if signals := turn_signals(message, messages[start:]):
+                await store.save(message, signals)
+    except Exception as exc:
+        logger.warning("Could not record knowledge gaps (%s)", type(exc).__name__)
 
 
 def _event(payload: dict) -> str:
@@ -98,18 +130,21 @@ async def stream_chat(
     *,
     user_id: str | None = None,
     regenerate: bool = False,
+    gap_store=None,
 ) -> AsyncIterator[str]:
     conversation_id = conversation_id or str(uuid4())
     yield _event({"type": "start", "message_id": str(uuid4()),
                   "conversation_id": conversation_id})
+    question = message  # `message` is reused for graph messages below
     has_text = False
+    started = {}
     active_tools: dict[str, str] = {}
     try:
         if regenerate:
             await drop_last_turn(graph, _config(conversation_id, user_id), message)
         async for mode, data in graph.astream(
             {"messages": [HumanMessage(content=message)], "model": model},
-            _config(conversation_id, user_id),
+            {**_config(conversation_id, user_id), **graph_run()},
             stream_mode=["messages", "updates"],
         ):
             if mode == "messages":
@@ -121,6 +156,8 @@ async def stream_chat(
                     continue
                 text = chunk.text
                 if text:
+                    if not has_text:
+                        event("first_token")
                     has_text = True
                     yield _event({"type": "delta", "text": text})
                 continue
@@ -135,6 +172,8 @@ async def stream_chat(
                     call_id = str(call["id"])
                     name = str(call["name"])
                     active_tools[call_id] = name
+                    started[call_id] = time.monotonic()
+                    event("tool_start", tool=name if name in TOOLS else "other")
                     yield _event({
                         "type": "tool_start",
                         "call_id": call_id,
@@ -148,6 +187,9 @@ async def stream_chat(
                 call_id = str(message.tool_call_id)
                 name = message.name or active_tools.get(call_id, "tool")
                 failed = message.status == "error"
+                now = time.monotonic()
+                event("tool_result", tool=name if name in TOOLS else "other", failed=failed,
+                      duration_ms=round((now - started.pop(call_id, now)) * 1000, 2))
                 yield _event({
                     "type": "tool_result",
                     "call_id": call_id,
@@ -159,6 +201,7 @@ async def stream_chat(
         if not has_text:
             raise ValueError("The model returned an empty chat response.")
     except Exception as exc:
+        event("stream_error", error_type=type(exc).__name__)
         logger.warning("Streaming chat failed (%s)", type(exc).__name__)
         _, detail = chat_error(exc)
         for call_id, name in active_tools.items():
@@ -170,6 +213,23 @@ async def stream_chat(
                 "error": detail,
             })
         yield _event({"type": "error", "message": detail})
+    else:
+        try:
+            async with asyncio.timeout(3):
+                state = await graph.aget_state(_config(conversation_id, user_id))
+                unseen = unseen_citations(state.values.get("messages", []))
+        except Exception:
+            unseen = []
+        if unseen:
+            # ponytail: shown live only; store it with the message if reloads need it.
+            event("unseen_citations", count=len(unseen))
+            logger.warning("Answer cites %d unseen passages", len(unseen))
+            yield _event({"type": "delta", "text":
+                          "\n\n> ⚠️ Références citées sans avoir été consultées dans cette conversation, à vérifier : "
+                          + ", ".join(f"`{c}`" for c in unseen)})
+    # Before "done": clients disconnect on it, which would cancel the save.
+    await record_gaps(graph, gap_store, question, conversation_id, user_id)
+    event("stream_done")
     yield _event({"type": "done"})
 
 
