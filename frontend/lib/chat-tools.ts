@@ -6,6 +6,8 @@ const titles: Record<string, Pair> = {
   search_legal_documents: ["Recherche dans les textes", "بحث في النصوص"],
   lookup_legal_reference: ["Recherche par référence", "بحث بالمرجع"],
   read_legal_document: ["Lecture du texte", "قراءة النص"],
+  trace_article_history: ["Historique de l’article", "تاريخ الفصل"],
+  prepare_letter: ["Rédaction de la lettre", "تحرير الرسالة"],
   web_search: ["Recherche sur le web", "بحث على الويب"],
   search_official_sources: ["Sources officielles", "المصادر الرسمية"],
   fetch_web_page: ["Lecture d’une page web", "قراءة صفحة ويب"],
@@ -32,9 +34,20 @@ export function toolSummary(tool: ToolActivity): Pair | null {
       : ["Service indisponible", "الخدمة غير متاحة"]
   if (o.status === "no_matches" || o.status === "no_evidence_within_budget")
     return ["Aucun résultat", "لا توجد نتائج"]
+  if (Array.isArray(o.timeline)) {
+    const n = o.timeline.length
+    return [
+      `${n} texte${n > 1 ? "s" : ""} trouvé${n > 1 ? "s" : ""}`,
+      `${n} نص`,
+    ]
+  }
+  if (o.status === "draft") return ["Brouillon prêt", "المسودة جاهزة"]
   if ("evidence" in o) {
     const n = count(o.evidence)
-    return [`${n} passage${n > 1 ? "s" : ""} trouvé${n > 1 ? "s" : ""}`, `${n} مقطع`]
+    return [
+      `${n} passage${n > 1 ? "s" : ""} trouvé${n > 1 ? "s" : ""}`,
+      `${n} مقطع`,
+    ]
   }
   if ("results" in o) {
     const n = count(o.results)

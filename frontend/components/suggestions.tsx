@@ -20,6 +20,10 @@ export function Suggestions({
           "Quel capital minimum pour créer une SARL ?",
           "ما هو رأس المال الأدنى لتأسيس شركة ذات مسؤولية محدودة؟"
         ),
+        t(
+          "Comment l’article 410 du Code de commerce a-t-il évolué ?",
+          "كيف تطوّر الفصل 410 من المجلة التجارية؟"
+        ),
       ].map((text) => (
         <button
           className="btn outline"

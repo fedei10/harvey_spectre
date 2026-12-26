@@ -20,6 +20,7 @@ test("links known ids and strips the wrapping the model adds", () => {
     linkCitations(`Texte (citation_id: \`${B}\`)`, numbers),
     `Texte ${chip(2)}`
   )
+  assert.equal(linkCitations(`fin \`\`${A}\`\``, numbers), `fin ${chip(1)}`)
   assert.equal(linkCitations(`| citation_id \`${A}\` |`, numbers), `| ${chip(1)} |`)
   assert.equal(linkCitations(`p. 14. \`citation_id: ${A}\``, numbers), `p. 14. ${chip(1)}`)
   assert.equal(

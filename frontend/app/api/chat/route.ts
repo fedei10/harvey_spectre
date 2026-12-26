@@ -9,6 +9,8 @@ const requestSchema = z.object({
   model: z.string().trim().min(1).optional(),
   conversation_id: z.string().min(1).max(200),
   regenerate: z.boolean().optional(),
+  mode: z.literal("research").optional(),
+  document: z.string().max(30_000).optional(),
 })
 
 export async function POST(req: Request) {

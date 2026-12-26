@@ -14,6 +14,7 @@ const LEGAL_TOOLS = new Set([
   "search_legal_documents",
   "lookup_legal_reference",
   "read_legal_document",
+  "trace_article_history",
 ])
 const WEB_TOOLS = new Set(["web_search", "search_official_sources"])
 

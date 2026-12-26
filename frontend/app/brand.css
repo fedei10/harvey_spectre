@@ -2695,3 +2695,138 @@ html:not(.dark) .theme-icon-dark {
 
 /* Focused as soon as the model picker opens: the text cursor is enough. */
 [data-slot="command-input"]:focus-visible { outline: none; }
+
+/* Results of the agent's own steps: plan, article timeline, letter, check. */
+.agent-card {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--sheet);
+  padding: 16px 18px;
+}
+.agent-card h3 {
+  font-size: 0.95rem;
+  font-weight: 600;
+  margin: 0 0 12px;
+}
+.agent-plan {
+  list-style: decimal;
+  padding-inline-start: 1.3em;
+  display: grid;
+  gap: 6px;
+  font-size: 0.9rem;
+}
+.agent-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.agent-timeline li {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: 0 0 16px;
+  padding-inline-start: 22px;
+  border-inline-start: 2px solid var(--line-strong);
+  margin-inline-start: 5px;
+  font-size: 0.88rem;
+}
+.agent-timeline li:last-child {
+  border-color: transparent;
+  padding-bottom: 4px;
+}
+.agent-timeline li::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -7px;
+  top: 5px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--sage);
+}
+.agent-timeline li[data-kind="original"]::before {
+  background: var(--slate);
+}
+.agent-timeline li[data-kind="repealed"]::before,
+.agent-timeline li[data-kind="suspended"]::before {
+  background: #b4532a;
+}
+.agent-timeline li[data-kind="mentioned"]::before {
+  background: var(--line-strong);
+}
+.agent-timeline-head strong {
+  font-size: 1rem;
+  margin-inline-end: 6px;
+}
+.agent-timeline button {
+  justify-self: start;
+  color: var(--sage-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  min-height: 28px;
+}
+.agent-note {
+  color: var(--soft);
+  font-size: 0.8rem;
+  margin: 10px 0 0;
+}
+.agent-letter {
+  width: 100%;
+  resize: vertical;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--background);
+  padding: 14px;
+  font-size: 0.92rem;
+  line-height: 1.6;
+}
+.agent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.citation-check {
+  color: var(--soft);
+  font-size: 0.82rem;
+}
+.citation-check svg {
+  display: inline;
+  width: 15px;
+  height: 15px;
+  margin-inline-end: 6px;
+  vertical-align: -3px;
+  color: var(--sage);
+}
+.citation-check[data-flagged] svg {
+  color: #b4532a;
+}
+.citation-check summary {
+  cursor: pointer;
+}
+.citation-check ul {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding-inline-start: 1.2em;
+  list-style: disc;
+}
+.composer-attachment {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  width: 100%;
+  padding: 12px 18px 0;
+  font-size: 0.82rem;
+  color: var(--soft);
+}
+.composer-attachment strong {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+/* Streamdown caps tables at 300px with an inner scroll, which hides rows. */
+.chat-thread div:has(> table) {
+  max-height: none !important;
+}

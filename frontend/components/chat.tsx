@@ -26,7 +26,10 @@ import { useBackendChat } from "@/hooks/use-backend-chat"
 import { useLanguage } from "@/lib/use-language"
 import { messageSources, type ChatSource } from "@/lib/chat-sources"
 import { chatErrorText } from "@/lib/chat-errors"
-import type { ChatMessage as BackendMessage } from "@/lib/chat-stream"
+import type {
+  ChatMessage as BackendMessage,
+  TurnOptions,
+} from "@/lib/chat-stream"
 
 function toThreadMessage(m: BackendMessage): ThreadMessageLike {
   return {
@@ -64,10 +67,10 @@ export function Chat({
   const busy = status !== "ready" || loading
   const [selected, setSelected] = useState<ChatSource | null>(null)
   const [mobileSources, setMobileSources] = useState(false)
-  const send = (text: string, model?: string) => {
+  const send = (text: string, model?: string, options?: TurnOptions) => {
     if (busy || !text.trim()) return
     onSend(text)
-    return sendMessage(text, model)
+    return sendMessage(text, model, options)
   }
   const sendRef = useRef(send)
   const sentQuery = useRef(false)

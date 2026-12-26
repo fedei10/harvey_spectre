@@ -34,6 +34,7 @@ import {
 } from "@/components/ai-elements/tool"
 import { type ChatMessage as BackendMessage } from "@/lib/chat-stream"
 
+import { AgentCard, CitationCheck, PlanCard } from "./agent-cards"
 import { Mascot } from "./brand"
 import { useLanguage } from "@/lib/use-language"
 import { citedSources, type ChatSource } from "@/lib/chat-sources"
@@ -77,6 +78,7 @@ export function ChatMessage({
       </Message>
     )
   const done = !isStreaming && message.text
+  const check = message.tools?.find((a) => a.name === "verify_citations")
   return (
     <Message from="assistant" className="max-w-full">
       <div className="flex items-center gap-2 text-sm font-medium">
@@ -101,30 +103,39 @@ export function ChatMessage({
         </span>
       </div>
       {message.tools?.map((activity) => {
+        if (activity.name === "verify_citations") return null
+        if (activity.name === "plan_research")
+          return <PlanCard key={activity.id} activity={activity} />
         const summary = toolSummary(activity)
         return (
-          <Tool key={activity.id} defaultOpen={activity.state === "error"}>
-            <ToolHeader
-              type="dynamic-tool"
-              toolName={activity.name}
-              title={t(...toolTitle(activity.name))}
-              summary={summary ? t(...summary) : undefined}
-              state={
-                activity.state === "running"
-                  ? "input-available"
-                  : activity.state === "error"
-                    ? "output-error"
-                    : "output-available"
-              }
-            />
-            <ToolContent>
-              <ToolInput input={activity.input} />
-              <ToolOutput output={activity.output} errorText={
-                  activity.error &&
-                  t("Cette recherche n’a pas abouti.", "لم يكتمل هذا البحث.")
-                } />
-            </ToolContent>
-          </Tool>
+          <React.Fragment key={activity.id}>
+            <Tool defaultOpen={activity.state === "error"}>
+              <ToolHeader
+                type="dynamic-tool"
+                toolName={activity.name}
+                title={t(...toolTitle(activity.name))}
+                summary={summary ? t(...summary) : undefined}
+                state={
+                  activity.state === "running"
+                    ? "input-available"
+                    : activity.state === "error"
+                      ? "output-error"
+                      : "output-available"
+                }
+              />
+              <ToolContent>
+                <ToolInput input={activity.input} />
+                <ToolOutput
+                  output={activity.output}
+                  errorText={
+                    activity.error &&
+                    t("Cette recherche n’a pas abouti.", "لم يكتمل هذا البحث.")
+                  }
+                />
+              </ToolContent>
+            </Tool>
+            <AgentCard activity={activity} sources={sources} onRead={onRead} />
+          </React.Fragment>
         )
       })}
       {message.text && (
@@ -137,7 +148,10 @@ export function ChatMessage({
             // An unclosed "[… citation" would stream as a link button around the chip.
             remend={{ links: false }}
             translations={{
-              openExternalLink: t("Ouvrir un lien externe ?", "فتح رابط خارجي؟"),
+              openExternalLink: t(
+                "Ouvrir un lien externe ?",
+                "فتح رابط خارجي؟"
+              ),
               externalLinkWarning: t(
                 "Vous allez quitter 9anounji pour un site externe.",
                 "ستغادر قانونجي إلى موقع خارجي."
@@ -175,6 +189,7 @@ export function ChatMessage({
           ))}
         </ol>
       )}
+      {check && message.text && <CitationCheck activity={check} />}
       {(done || onRegenerate) && (
         <MessageActions>
           {done && <CopyAction text={message.text} />}

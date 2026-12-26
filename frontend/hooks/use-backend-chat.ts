@@ -1,7 +1,11 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { readChatStream, type ChatMessage } from "@/lib/chat-stream"
+import {
+  readChatStream,
+  type ChatMessage,
+  type TurnOptions,
+} from "@/lib/chat-stream"
 
 export function useBackendChat(conversationId: string, restore = false) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
@@ -12,6 +16,7 @@ export function useBackendChat(conversationId: string, restore = false) {
   const [loading, setLoading] = useState(restore)
   const conversation = useRef(conversationId)
   const active = useRef<AbortController | null>(null)
+  const lastMode = useRef<TurnOptions["mode"]>(undefined)
 
   useEffect(
     () => () => {
@@ -45,8 +50,14 @@ export function useBackendChat(conversationId: string, restore = false) {
     return () => controller.abort()
   }, [conversationId, restore])
 
-  async function sendMessage(text: string, model?: string, regenerate = false) {
+  async function sendMessage(
+    text: string,
+    model?: string,
+    options: TurnOptions = {},
+    regenerate = false
+  ) {
     if (!text.trim() || active.current) return
+    lastMode.current = options.mode
     const controller = new AbortController()
     active.current = controller
     const replyId = crypto.randomUUID()
@@ -91,6 +102,7 @@ export function useBackendChat(conversationId: string, restore = false) {
           message: text.trim(),
           conversation_id: conversation.current,
           model,
+          ...options,
           // The backend replaces the latest turn instead of adding one.
           ...(regenerate && { regenerate: true }),
         }),
@@ -173,7 +185,13 @@ export function useBackendChat(conversationId: string, restore = false) {
     const index = messages.findLastIndex((m) => m.role === "user")
     if (index === -1) return
     setMessages((previous) => previous.slice(0, index))
-    return sendMessage(messages[index].text, undefined, true)
+    return sendMessage(
+      messages[index].text,
+      undefined,
+      // The backend still holds the conversation's document.
+      { mode: lastMode.current },
+      true
+    )
   }
 
   return {

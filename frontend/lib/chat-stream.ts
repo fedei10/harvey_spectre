@@ -8,6 +8,12 @@ export type ChatMessage = {
   createdAt?: number
 }
 
+/** Options of one turn, beyond its text and model. */
+export type TurnOptions = {
+  mode?: "research"
+  document?: string
+}
+
 export type ToolActivity = {
   id: string
   name: string
