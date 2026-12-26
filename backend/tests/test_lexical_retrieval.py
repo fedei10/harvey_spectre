@@ -78,3 +78,21 @@ def test_normalization_survives_courtesy_and_keyword_typos():
         == "Que prévoit l'article 32 du décret n° 73-53"
     assert analyze_query("artilce 5 de la loi n° 99-71").articles == ("5",)
     assert normalize_query_text("Organisation provisoire") == "Organisation provisoire"  # no false repairs
+
+
+def test_a_title_taken_from_a_heading_is_not_ranked_as_a_defect():
+    negative = build_lexical_query(analyze_query("code du travail"))["function_score"]["query"]["boosting"]["negative"]["bool"]
+    assert negative["filter"] == [{"exists": {"field": "review_flags"}}]
+    assert negative["must_not"] == [{"term": {"review_flags": "title_from_heading"}}]
+
+
+def test_everyday_question_gets_statutory_words_and_prefers_statutes():
+    analysis = analyze_query("Quelle peine pour consommation de cannabis ?")
+    assert "stupéfiants" in analysis.text and "function_score" in build_lexical_query(analysis)
+
+
+def test_question_naming_a_text_is_left_alone():
+    for question in ("loi n° 92-52 cannabis", "arrêté sur le cannabis", "article 5 de la loi n° 92-52 cannabis"):
+        analysis = analyze_query(question)
+        assert "stupéfiants" not in analysis.text, question
+        assert "function_score" not in build_lexical_query(analysis), question

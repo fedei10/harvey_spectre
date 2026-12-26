@@ -94,6 +94,13 @@ def serialize_document(
         ),
     }
 
+    links = record["source_metadata"].pop("provision_links", None)
+    if links:
+        refs = {link["ref"] for link in links if link["role"] != "original"}
+        if refs:
+            record["provision_refs"] = sorted(refs)
+        record["provision_links"] = links
+
     return {
         key: value
         for key, value in record.items()

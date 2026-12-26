@@ -1,7 +1,7 @@
 """Reproducible corpus releases and incremental change sets (D15, D16).
 
 A release is a manifest (counts, file checksum, code version) plus a sorted
-`chunks.tsv` of `<chunk id>\t<content hash>`. Two releases diff into the
+`chunks.tsv` of `<chunk id>\t<text hash>\t<record hash>`. Two releases diff into the
 added, changed and removed chunk ids that incremental ingestion applies.
 """
 import hashlib
@@ -57,13 +57,17 @@ def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def read_chunk_hashes(path: Path) -> dict[str, str]:
+def read_chunk_hashes(path: Path, whole_record: bool = False) -> dict[str, str]:
+    """Text hashes (to follow a judged chunk across releases), or with
+    `whole_record` hashes that also change with the title, flags or any other
+    field. Releases older than v3 have no record hash: all their chunks then
+    count as changed, which re-indexes too much rather than too little."""
     hashes = {}
     with path.open(encoding="utf-8") as handle:
         for line in handle:
-            chunk_id, _, digest = line.rstrip("\n").partition("\t")
+            chunk_id, *digests = line.rstrip("\n").split("\t")
             if chunk_id:
-                hashes[chunk_id] = digest
+                hashes[chunk_id] = digests[-1 if whole_record else 0]
     return hashes
 
 

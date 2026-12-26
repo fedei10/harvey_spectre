@@ -100,6 +100,25 @@ class PolicyTests(unittest.TestCase):
                                  IngestionDecision(RetrievalCollection.REVIEW, tuple(original + extra)))
                 self.assertEqual(segment.review_flags, original)
 
+    def test_notices_leave_legal_search_but_official_opinions_stay(self):
+        cases = [
+            (dict(instrument_type="avis", title="AVIS DE BORNAGE"), "business"),
+            (dict(instrument_type="avis", title="Avis n° 6-2007 du Conseil constitutionnel"), "legal"),
+            (dict(instrument_type="avis", title="AVIS", kind="article"), "legal"),
+            (dict(instrument_type="avis", title="AVIS", kind="article", text="Le capital social est fixé à 60.000 dinars. " * 3), "business"),
+            (dict(instrument_type="avis", title="AVIS DE CHANGE", kind="act"), "legal"),
+            (dict(instrument_type="decision", title="Par décision de l'Assemblée Générale Extraordinaire du 3 mai 1968",
+                  text="La société au capital de 10.000 dinars change de gérant. " * 3), "business"),
+            (dict(instrument_type="decision", title="Décision de la commission d'agréments n° 2019-20",
+                  text="Les actionnaires de l'établissement de paiement. " * 3), "legal"),
+            (dict(instrument_type="nomination", text="NOMINATION D'UN GERANT\nSociété X au capital de 10.000 dinars " * 3), "business"),
+            (dict(instrument_type="nomination", text="Monsieur X est nommé directeur au ministère. " * 3), "legal"),
+        ]
+        for changes, collection in cases:
+            with self.subTest(changes=changes):
+                decision = evaluate_segment(LegalSegment(**record(**({"kind": "act"} | changes))))
+                self.assertEqual(decision.collection.value, collection)
+
     def test_short_text_uses_stripped_length(self):
         for size, reasons in ((99, ("short_text",)), (100, ())):
             segment = LegalSegment(**record(text=" " + "x" * size + " "))

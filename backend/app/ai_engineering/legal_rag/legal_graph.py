@@ -35,7 +35,7 @@ CITES = re.compile(r"\bvu\s+(?:la|le|l')\b", re.I)
 # "telle que modifiée par la loi n° …" describes the cited text's history.
 PASSIVE = re.compile(r"\b(?:modifiée?s?|complétée?s?|abrogée?s?)\s+(?:et\s+complétée?s?\s+)?par\s+(?:la|le|l')?\s*$", re.I)
 REPLACEMENT = re.compile(
-    r"(?:les\s+dispositions\s+de\s+)?l'article\s+(?P<article>premier|1er|unique|\d{1,4}(?:\s*(?:bis|ter|quater))?)"
+    r"(?:les\s+dispositions\s+de\s+)?l'article\s+(?P<article>premier|1er|unique|\d{1,4}(?:\s*[-‐‑–]\s*\d{1,3})?(?:\s*(?:bis|ter|quater))?)"
     r"[^.:«]{0,160}?(?:est|sont)\s+(?:modifiée?s?|remplacée?s?|abrogée?s?\s+et\s+remplacée?s?)"
     r"[^:«]{0,60}(?:comme\s+suit|ainsi\s+qu'il\s+suit|par\s+les\s+dispositions\s+suivantes)\s*:\s*[«\"“]?(?P<text>.{20,3000}?)[»\"”]",
     re.I | re.S,
@@ -43,7 +43,7 @@ REPLACEMENT = re.compile(
 EFFECTIVE = re.compile(
     r"entre(?:ra)?\s+en\s+vigueur\s+(?P<when>(?:à\s+compter\s+d[ue]|à\s+partir\s+d[ue]|le|dès)\s+[^.;\n]{3,60})", re.I,
 )
-ON_PUBLICATION = re.compile(r"publication|aujourd'hui|signature", re.I)
+ON_PUBLICATION = re.compile(r"(?:dès|à compter de|à partir de)\s+(?:la date de\s+)?sa publication\b", re.I)
 
 
 @dataclass(frozen=True)
@@ -148,14 +148,15 @@ def text_relations(source: str, segment: LegalSegment, effective: date | None = 
 
 
 def effective_date(text: str, published: date | None) -> date | None:
-    """J04: explicit entry-into-force date, else publication (the default rule)."""
+    """Only use a publication date for an explicit publication clause."""
     match = EFFECTIVE.search(text)
     if not match:
+        return None
+    when = match["when"]
+    if ON_PUBLICATION.match(when):
         return published
-    dates = find_dates(match["when"])
-    if dates:
-        return dates[0]
-    return published if ON_PUBLICATION.search(match["when"]) else published
+    dates = find_dates(when)
+    return dates[0] if len(dates) == 1 else None
 
 
 @dataclass
@@ -168,31 +169,35 @@ class LegalGraph:
     def incoming(self, target: str, kind: str | None = None) -> list[Relation]:
         return [r for r in self.relations if r.target == target and (kind is None or r.kind == kind)]
 
-    def _when(self, relation: Relation) -> date | None:
-        source = self.instruments.get(relation.source)
-        return relation.effective or (source.signed if source else None)
-
     def status(self, instrument: str, as_of: date | None = None) -> dict:
-        """J09/J16: in force or repealed on `as_of`, and what amended it before then."""
+        """An undated change is a review lead. Absence of an edge proves nothing."""
         as_of = as_of or date.today()
-        visible = [r for r in self.incoming(instrument) if (self._when(r) or date.min) <= as_of]
-        repealed_by = [r.source for r in visible if r.kind == "repeals"]
-        amended_by = sorted({r.source for r in visible if r.kind in ("amends", "replaces_article")})
-        return {"instrument": instrument, "as_of": as_of.isoformat(), "in_force": not repealed_by,
-                "repealed_by": repealed_by, "amended_by": amended_by, "known": instrument in self.instruments}
+        relations = self.incoming(instrument)
+        visible = [r for r in relations if r.effective and r.effective <= as_of]
+        pending = sorted({r.source for r in relations if not r.effective and r.kind != "cites"})
+        return {"instrument": instrument, "as_of": as_of.isoformat(), "in_force": None,
+                "repealed_by": [r.source for r in visible if r.kind == "repeals"],
+                "amended_by": sorted({r.source for r in visible if r.kind in ("amends", "replaces_article")}),
+                "undated": pending, "known": instrument in self.instruments}
 
     def article_versions(self, instrument: str, article: str) -> list[dict]:
-        """J07/J08: the article's replacement history, oldest first."""
+        """Extracted replacement history. Keep undated sources available for review."""
         versions = [
-            {"from": (self._when(r) or date.min).isoformat(), "by": r.source, "text": r.text, "evidence": r.evidence}
+            {"from": r.effective.isoformat() if r.effective else None,
+             "by": r.source, "text": r.text, "evidence": r.evidence}
             for r in self.incoming(instrument, "replaces_article") if r.article == canonical_article(article)
         ]
-        return sorted(versions, key=lambda v: v["from"])
+        return sorted(versions, key=lambda v: v["from"] or "")
 
     def article_as_of(self, instrument: str, article: str, as_of: date) -> dict | None:
-        """J08: the latest verbatim replacement in force on `as_of`, if any."""
-        versions = [v for v in self.article_versions(instrument, article) if v["from"] <= as_of.isoformat()]
-        return versions[-1] if versions else None
+        """Find a dated replacement candidate, declining unresolved conflicts."""
+        versions = self.article_versions(instrument, article)
+        if any(v["from"] is None for v in versions):
+            return None
+        candidates = [v for v in versions if v["from"] <= as_of.isoformat()]
+        if not candidates or len({v["text"] for v in candidates if v["from"] == candidates[-1]["from"]}) > 1:
+            return None
+        return candidates[-1]
 
     def conflicts(self) -> list[dict]:
         """J12: two different replacements of one article on the same date, and
@@ -201,7 +206,7 @@ class LegalGraph:
         by_article: dict[tuple, list[Relation]] = defaultdict(list)
         for relation in self.relations:
             if relation.kind == "replaces_article":
-                by_article[(relation.target, relation.article, self._when(relation))].append(relation)
+                by_article[(relation.target, relation.article, relation.effective)].append(relation)
             source, target = self.instruments.get(relation.source), self.instruments.get(relation.target)
             if relation.kind in ("amends", "repeals", "replaces_article") and source and target \
                     and HIERARCHY.get(source.type, 0) < HIERARCHY.get(target.type, 0):
@@ -225,10 +230,13 @@ class LegalGraph:
         for instrument in dict.fromkeys(instruments):
             status = self.status(instrument, as_of)
             label = instrument.replace("_", " ").replace(":", " n° ", 1)
+            if status["undated"]:
+                notes.append(f"{label} : changement à vérifier, date d’effet inconnue "
+                             f"({', '.join(status['undated'])}).")
             if status["repealed_by"]:
-                notes.append(f"{label} a été abrogé(e) par {', '.join(status['repealed_by'])}.")
+                notes.append(f"{label} abrogation possible à vérifier dans {', '.join(status['repealed_by'])}.")
             elif status["amended_by"]:
-                notes.append(f"{label} a été modifié(e) par {', '.join(status['amended_by'][-3:])} ; "
+                notes.append(f"{label} modification possible dans {', '.join(status['amended_by'][-3:])} ; "
                              "vérifiez la version applicable.")
         return notes
 
@@ -243,7 +251,7 @@ def build_graph(segments: Iterable[LegalSegment]) -> LegalGraph:
             graph.instruments.setdefault(found.id, found)
             graph.relations += title_relations(found)
         if current and segment.parent_id == current.first_chunk.rsplit(":", 3)[0]:
-            effective = effective_date(segment.text, current.signed) if segment.kind == "article" else current.signed
+            effective = effective_date(segment.text, None) if segment.kind == "article" else None
             graph.relations += text_relations(current.id, segment, effective)
     # The title and the visas often state the same edge twice.
     graph.relations = list({(r.source, r.target, r.kind, r.article, r.text): r for r in graph.relations}.values())

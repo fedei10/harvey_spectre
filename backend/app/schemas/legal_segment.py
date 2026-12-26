@@ -18,6 +18,7 @@ CorpusType = Literal[
     "journal-officiel",
     "annonces-legales",
     "tribunal-immobilier",
+    "web-official",
 ]
 
 

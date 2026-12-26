@@ -107,6 +107,8 @@ INDEX_MAPPINGS = {
         "document_type": {"type": "keyword"},
         "law_number": {"type": "keyword"},
         "article_number": {"type": "keyword"},
+        "provision_refs": {"type": "keyword"},
+        "provision_links": {"type": "object", "enabled": False},
 
         "issuer": {
             "type": "text",

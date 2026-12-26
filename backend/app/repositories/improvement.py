@@ -34,6 +34,21 @@ class ImprovementRepository:
     def save_candidates(self, candidates: list[Candidate]) -> None:
         self._write("candidates.jsonl", [as_dict(c) for c in candidates])
 
+    def save_text(self, candidate: Candidate, text: str) -> None:
+        """What was checked is what gets published: the page is not fetched again."""
+        (self.root / "texts").mkdir(exist_ok=True)
+        (self.root / "texts" / f"{candidate.id}.txt").write_text(text, encoding="utf-8")
+
+    def text(self, candidate: Candidate) -> str:
+        return (self.root / "texts" / f"{candidate.id}.txt").read_text(encoding="utf-8")
+
+    def cursor(self) -> int:
+        path = self.root / "signal_cursor"
+        return int(path.read_text()) if path.exists() else 0
+
+    def save_cursor(self, value: int) -> None:
+        (self.root / "signal_cursor").write_text(str(value))
+
     def append_staged(self, segments: list[dict]) -> None:
         with (self.root / "staged.jsonl").open("a", encoding="utf-8") as file:
             file.writelines(json.dumps(s, ensure_ascii=False) + "\n" for s in segments)

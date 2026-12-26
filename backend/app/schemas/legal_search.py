@@ -1,5 +1,5 @@
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.legal_segment import SourceLineRange
 
@@ -22,6 +22,8 @@ class LegalSearchHit(BaseModel):
     document_type: str | None = None
     law_number: str | None = None
     article_number: str | None = None
+
+    provision_links: list[dict[str, str]] = Field(default_factory=list, exclude=True)
 
     original_text: str
 

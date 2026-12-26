@@ -11,6 +11,61 @@ ARABIC_PATTERN = re.compile(
 )
 
 
+# Opinions and exchange regulations ("avis de change") carry legal weight and stay in legal search; other "avis" are notices
+# (land boundaries, tenders, company meetings) that outrank the law they mention.
+OFFICIAL_OPINION = re.compile(
+    r"conseil constitutionnel|conseil d['’][ée]tat|conseil de la concurrence"
+    r"|tribunal administratif|cour des comptes|avis de change\b",
+    re.IGNORECASE,
+)
+COMPANY_NOTICE = re.compile(
+    r"sous[- ]seings? priv|\bs\.?\s?s\.\s?p\b|registre d[ue] commerce|au capital (?:social )?de"
+    r"|assembl[ée]e g[ée]n[ée]rale (?:extra)?ordinaire",
+    re.IGNORECASE,
+)
+# Company statutes quoted in a notice are split into articles of their own.
+COMPANY_STATUTE = re.compile(
+    COMPANY_NOTICE.pattern + r"|capital social|si[èe]ge social|parts sociales"
+    r"|\bassoci[ée]s\b|\bactionnaires\b",
+    re.IGNORECASE,
+)
+
+COMPANY_DECISION = re.compile(
+    r"d[ée]cisions?\b.{0,40}?\b(?:assembl[ée]e|collective|conseil d['’]administration"
+    r"|associ[ée]s?|actionnaires|g[ée]rants?)\b",
+    re.IGNORECASE,
+)
+
+
+def is_public_notice(segment: LegalSegment) -> bool:
+
+    if segment.kind not in {"act", "article"}:
+        return False
+
+    if segment.instrument_type == "avis":
+        if OFFICIAL_OPINION.search(
+            f"{segment.title or ''} {segment.issuer or ''}"
+        ):
+            return False
+
+        return (
+            segment.kind == "act"
+            or bool(COMPANY_STATUTE.search(segment.text))
+        )
+
+    if segment.instrument_type == "decision":
+        return bool(
+            COMPANY_DECISION.search(segment.title or "")
+            and COMPANY_STATUTE.search(segment.text)
+        )
+
+    return (
+        segment.kind == "act"
+        and segment.instrument_type == "nomination"
+        and bool(COMPANY_NOTICE.search(segment.text))
+    )
+
+
 def is_arabic_dominant(text: str) -> bool:
 
     if not ARABIC_PATTERN.search(text):
@@ -76,6 +131,15 @@ def evaluate_segment(
     # Rule 5: Short text warning
     if len(segment.text.strip()) < 100:
         reasons.append("short_text")
+
+    # Public and company notices printed in the gazette
+    if is_public_notice(segment):
+        reasons.append("public_notice")
+
+        return IngestionDecision(
+            collection=RetrievalCollection.BUSINESS,
+            reasons=tuple(reasons),
+        )
 
     # Rule 6: Primary legal knowledge
     if segment.kind in {"article", "act"}:

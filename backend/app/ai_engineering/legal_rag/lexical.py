@@ -10,6 +10,8 @@ import unicodedata
 from dataclasses import dataclass, field, fields, replace
 from typing import Any
 
+from app.ai_engineering.legal_rag.provisions import provision_refs
+from app.ai_engineering.legal_rag.code_names import find_codes, later_versions, own_article
 from app.ai_engineering.legal_rag.corpus.references import (
     canonical_article,
     find_articles,
@@ -37,6 +39,41 @@ LEGAL_SYNONYMS: tuple[tuple[str, ...], ...] = (
     ("marché public", "marchés publics", "commande publique"),
     ("fonctionnaire", "agent public"),
 )
+# One-way: the public's word -> the words the statutes use. Added to the query
+# only when it cites no text. Leave out words that also have a legal meaning.
+EVERYDAY_TERMS: tuple[tuple[str, str], ...] = (
+    (r"sarl", "société à responsabilité limitée"),
+    (r"cdd", "contrat de travail à durée déterminée"),
+    (r"cdi", "contrat de travail à durée indéterminée"),
+    (r"cnss", "sécurité sociale affiliation"),
+    (r"renvoyée?s?|virée?s?", "licenciement rupture abusive contrat de travail"),
+    (r"patron|boss", "employeur"),
+    (r"salaire", "rémunération"),
+    (r"blessée?s? au travail", "accidents du travail réparation"),
+    (r"femmes? de ménage|employée?s? de maison|bonnes?", "travail domestique"),
+    (r"retraite", "pension vieillesse"),
+    (r"loyer", "bail location"),
+    (r"propriétaire", "bailleur"),
+    (r"permis de bâtir", "autorisation de construire"),
+    (r"caméras?", "vidéosurveillance"),
+    (r"données|vie privée", "données à caractère personnel"),
+    (r"cannabis|drogues?|zatla", "stupéfiants"),
+    (r"chansons?|musique|livres?|films?", "propriété littéraire et artistique œuvres"),
+    (r"internet|en ligne|facebook", "systèmes d'information communication électronique"),
+    (r"dettes|faillite", "redressement judiciaire procédures collectives"),
+    (r"banque", "établissements bancaires"),
+    (r"fumer|cigarettes?", "tabagisme tabac"),
+    (r"handicap", "personnes handicapées"),
+    (r"arnaquée?s?|défectueux", "protection du consommateur"),
+    (r"racisme|raciste|couleur de peau", "discrimination raciale"),
+    (r"manifestation|manifester", "réunions publiques cortèges manifestations attroupements"),
+    (r"fusil|pistolet", "armes munitions"),
+    (r"solaires?", "énergies renouvelables électricité"),
+    (r"immatriculer", "immatriculation"),
+)
+STATUTES = ("loi", "loi organique", "decret-loi")
+STATUTE_WEIGHT = 1.5  # measured: 1.5, 2 and 3 rank the same
+NAMES_OTHER_TEXT = re.compile(r"\b(?:d[ée]crets?|arr[êe]t[ée]s?|circulaires?|ordonnances?|d[ée]cisions?|avis|jort)\b", re.I)
 REFERENCE_BOOST = 60
 QUOTED = re.compile(r"[«\"“]([^»\"”]{3,120})[»\"”]")
 YEAR = re.compile(r"\b(19[5-9]\d|20[0-4]\d)\b")
@@ -50,6 +87,8 @@ class LexicalConfig:
     minimum_should_match: str | None = "2<60%"  # L06
     field_weights: bool = True      # L07
     synonyms: bool = True           # L09
+    everyday: bool = True           # public wording -> statutory wording
+    prefer_statutes: bool = True    # laws before decrees when no text is named
     fuzzy: bool = True              # L10
     metadata_boosts: bool = True    # L11
     max_per_parent: int | None = 2  # L12; None keeps every chunk
@@ -78,6 +117,11 @@ class QueryAnalysis:
     years: tuple[int, ...] = ()
     phrases: tuple[str, ...] = ()               # quoted by the user
     expansions: tuple[str, ...] = field(default=())
+    codes: tuple[str, ...] = ()                 # "code de commerce", "constitution"
+
+    @property
+    def names_a_text(self) -> bool:
+        return bool(self.law_numbers or self.instrument_types or self.articles or NAMES_OTHER_TEXT.search(self.original))
 
 
 POLITENESS = re.compile(
@@ -136,7 +180,7 @@ def analyze_query(query: str, config: LexicalConfig = LexicalConfig()) -> QueryA
     text = normalize_query_text(query) if config.normalize else query.strip()
     instruments = find_instruments(text) if config.references else []
     articles = find_articles(text) if config.references else []
-    return QueryAnalysis(
+    analysis = QueryAnalysis(
         original=query,
         text=text,
         law_numbers=tuple(dict.fromkeys(i.number for i in instruments if "-" in i.number)),
@@ -145,7 +189,12 @@ def analyze_query(query: str, config: LexicalConfig = LexicalConfig()) -> QueryA
         years=tuple(dict.fromkeys(int(y) for y in YEAR.findall(text))),
         phrases=tuple(p.strip() for p in QUOTED.findall(text)) if config.phrases else (),
         expansions=_expand(text) if config.synonyms else (),
+        codes=find_codes(text) if articles else (),
     )
+    if config.everyday and not analysis.names_a_text:
+        added = [terms for words, terms in EVERYDAY_TERMS if re.search(rf"\b(?:{words})\b", text, re.I)]
+        analysis = replace(analysis, text=" ".join([text, *added]))
+    return analysis
 
 
 def law_number_variants(number: str) -> list[str]:
@@ -161,7 +210,7 @@ def article_variants(label: str) -> list[str]:
     """Stored `article_number` keeps the source label: "premier", "1er", "unique", "2 bis"."""
     if label == "1":
         return ["1", "premier", "Premier", "1er", "PREMIER"]
-    return [label, label.upper(), label.capitalize()]
+    return list(dict.fromkeys([label, label.upper(), label.capitalize()]))
 
 
 def build_lexical_query(
@@ -195,9 +244,18 @@ def build_lexical_query(
         # titles, so a matching reference must be worth more than any wording.
         for number in analysis.law_numbers:
             references.append({"terms": {"law_number": law_number_variants(number), "boost": REFERENCE_BOOST}})
+        refs = provision_refs(analysis.codes, analysis.articles)
+        if refs:
+            references.append({"terms": {"provision_refs": sorted(refs), "boost": REFERENCE_BOOST * 2}})
         for label in analysis.articles:
             boost = REFERENCE_BOOST * 0.7 if analysis.law_numbers else 5
             references.append({"terms": {"article_number": article_variants(label), "boost": boost}})
+            for code in analysis.codes:
+                labels = article_variants(label)
+                references.append({"constant_score": {
+                    "filter": own_article(code, labels, analysis.years), "boost": REFERENCE_BOOST * 1.7}})
+                references += [{"constant_score": {"filter": later, "boost": REFERENCE_BOOST * 1.5}}
+                               for later in later_versions(code, labels)]
         if references:
             # L03/L04: a reference query matches on the reference alone too;
             # its wording must not be held to minimum_should_match.
@@ -223,7 +281,17 @@ def build_lexical_query(
     }}
     if config.metadata_boosts:
         # Chunks the segmenter flagged (missing title, suspected sommaire…) rank lower, not out.
-        query = {"boosting": {"positive": query, "negative": {"exists": {"field": "review_flags"}}, "negative_boost": 0.7}}
+        # `title_from_heading` says where a code's title came from; it is not a defect.
+        flagged = {"bool": {
+            "filter": [{"exists": {"field": "review_flags"}}],
+            "must_not": [{"term": {"review_flags": "title_from_heading"}}],
+        }}
+        query = {"boosting": {"positive": query, "negative": flagged, "negative_boost": 0.7}}
+    if config.prefer_statutes and not analysis.names_a_text:
+        query = {"function_score": {
+            "query": query, "boost_mode": "multiply",
+            "functions": [{"filter": {"terms": {"document_type": list(STATUTES)}}, "weight": STATUTE_WEIGHT}],
+        }}
     return query
 
 

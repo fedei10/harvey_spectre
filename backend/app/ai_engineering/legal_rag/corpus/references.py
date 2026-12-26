@@ -69,7 +69,7 @@ AR_INSTRUMENT = re.compile(
     rf"(?:\s+مؤرخ\s+في\s+(?P<date>\S+\s+\S+\s+\d{{4}}))?"
 )
 FR_ARTICLE = re.compile(
-    r"\b(?:art(?:icle)?s?\.?)\s*(?P<label>premier|1er|unique|\d{1,4})"
+    r"\b(?:art(?:icle)?s?\.?)\s*(?P<label>premier|1er|unique|\d{1,4}(?:\s*[-‐‑–]\s*\d{1,3}(?!\d))?)"
     r"(?:\s*(?P<suffix>bis|ter|quater|quinquies|sexies)\b)?",
     re.IGNORECASE,
 )
@@ -177,7 +177,7 @@ def find_instruments(text: str) -> list[InstrumentReference]:
 
 
 def canonical_article(label: str, suffix: str | None = None) -> str:
-    label = label.strip().casefold()
+    label = re.sub(r"(?<=\d)\s*[-‐‑–]\s*(?=\d)", "-", label.strip().casefold())
     if label in ("premier", "1er"):
         label = "1"
     label = AR_ORDINALS.get(label, label)

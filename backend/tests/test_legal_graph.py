@@ -62,9 +62,10 @@ def test_relations_from_titles_visas_and_articles(graph):
 
 def test_status_and_article_versions_over_time(graph):
     before = graph.status("loi:1999-71", date(2004, 1, 1))
-    assert before["in_force"] and before["amended_by"] == []
+    assert before["in_force"] is None and before["amended_by"] == []
     after = graph.status("loi:1999-71", date(2017, 1, 1))
-    assert not after["in_force"] and after["repealed_by"] == ["loi:2016-5"]
+    assert after["in_force"] is None and after["repealed_by"] == []
+    assert "loi:2016-5" in after["undated"]
     assert graph.article_as_of("loi:1999-71", "5", date(2004, 12, 31)) is None
     assert graph.article_as_of("loi:1999-71", "5", date(2010, 1, 1))["text"] == "Le loyer est révisé tous les cinq ans."
 
@@ -74,7 +75,7 @@ def test_conflicts_citations_and_notes(graph):
     assert ("hierarchy", "decret:2005-1") in kinds and ("hierarchy", "arrete:2006-05-02:ministère-des-finances") in kinds
     checked = graph.validate_citations("Selon la loi n° 99-71 et la loi n° 2030-9 …")
     assert [(c["id"], c["known"]) for c in checked] == [("loi:1999-71", True), ("loi:2030-9", False)]
-    assert graph.uncertainty_notes(["loi:1999-71"]) == ["loi n° 1999-71 a été abrogé(e) par loi:2016-5."]
+    assert any("date d’effet inconnue" in n and "loi:2016-5" in n for n in graph.uncertainty_notes(["loi:1999-71"]))
 
 
 def test_effective_date_rules():
@@ -101,4 +102,4 @@ async def test_research_answer_carries_legal_status_notes(graph):
         return graph.uncertainty_notes(ids)
 
     state = await build_research_graph(One(), legal_status=status).ainvoke({"question": "article 5 de la loi n° 99-71"})
-    assert "abrogé(e) par loi:2016-5" in state["answer"]
+    assert "loi:2016-5" in state["answer"] and "date d’effet inconnue" in state["answer"]

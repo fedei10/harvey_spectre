@@ -38,7 +38,10 @@ def build(dataset: Path, releases: Path, version: str, notes: str) -> ReleaseMan
     for segment in iter_legal_segments(dataset):
         corpora[segment.corpus] += 1
         languages[segment.lang] += 1
-        rows.append(f"{segment.id}\t{compute_content_hash(segment.text)}\n")
+        rows.append(
+            f"{segment.id}\t{compute_content_hash(segment.text)}"
+            f"\t{compute_content_hash(segment.model_dump_json())}\n"
+        )
     rows.sort()
     with (directory / "chunks.tsv").open("w", encoding="utf-8") as handle:
         handle.writelines(rows)
@@ -53,8 +56,8 @@ def build(dataset: Path, releases: Path, version: str, notes: str) -> ReleaseMan
 
 def diff(releases: Path, old: str, new: str):
     return diff_releases(
-        read_chunk_hashes(releases / old / "chunks.tsv"),
-        read_chunk_hashes(releases / new / "chunks.tsv"),
+        read_chunk_hashes(releases / old / "chunks.tsv", whole_record=True),
+        read_chunk_hashes(releases / new / "chunks.tsv", whole_record=True),
     )
 
 
@@ -65,16 +68,16 @@ async def apply(dataset: Path, releases: Path, old: str, new: str, index: str, d
 
     change = diff(releases, old, new)
     wanted = change.upserts
-    documents, skipped = [], 0
+    documents, not_legal = [], []
     for segment in iter_legal_segments(dataset):
         if segment.id not in wanted:
             continue
         decision = evaluate_segment(segment)
         if decision.collection != RetrievalCollection.LEGAL:
-            skipped += 1
+            not_legal.append(segment.id)  # it may have been legal in the old release
             continue
         documents.append(normalize_segment(segment, decision))
-    summary = {**change.summary(), "to_index": len(documents), "not_legal": skipped}
+    summary = {**change.summary(), "to_index": len(documents), "not_legal": len(not_legal)}
     if dry_run:
         return summary
 
@@ -86,7 +89,7 @@ async def apply(dataset: Path, releases: Path, old: str, new: str, index: str, d
     try:
         summary["indexed"] = await bulk_index_documents(client, index, documents)
         deleted = 0
-        actions = ({"_op_type": "delete", "_index": index, "_id": chunk_id} for chunk_id in change.removed)
+        actions = ({"_op_type": "delete", "_index": index, "_id": chunk_id} for chunk_id in [*change.removed, *not_legal])
         async for ok, _ in async_streaming_bulk(client, actions, raise_on_error=False):
             deleted += ok  # a 404 for an id that was never indexed is fine
         summary["deleted"] = deleted

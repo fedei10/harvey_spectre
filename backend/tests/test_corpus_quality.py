@@ -245,6 +245,19 @@ class ReleaseCommandTests(unittest.TestCase):
             with self.assertRaises(subprocess.CalledProcessError):
                 self.run_command(directory, dataset, "build", "v2")  # releases are immutable
 
+    def test_title_only_correction_is_a_change_but_keeps_the_text_hash(self):
+        with tempfile.TemporaryDirectory() as directory:
+            directory = Path(directory)
+            dataset = directory / "in.jsonl"
+            for version, title, flags in (("v1", "Mauvais titre", []), ("v2", None, ["suspected_sommaire_entry"])):
+                dataset.write_text(segment(title=title, review_flags=flags).model_dump_json() + "\n", encoding="utf-8")
+                self.run_command(directory, dataset, "build", version)
+            self.assertEqual(self.run_command(directory, dataset, "diff", "v1", "v2")["changed"], 1)
+            applied = self.run_command(directory, dataset, "apply", "v1", "v2", "--index", "x", "--dry-run")
+            self.assertEqual((applied["to_index"], applied["not_legal"]), (0, 1))
+            old, new = (release.read_chunk_hashes(directory / "releases" / v / "chunks.tsv") for v in ("v1", "v2"))
+            self.assertEqual(old, new)  # judgments still follow the text
+
 
 class AliasTests(unittest.IsolatedAsyncioTestCase):
     async def test_promote_swaps_atomically_and_rollback_picks_previous_version(self):
