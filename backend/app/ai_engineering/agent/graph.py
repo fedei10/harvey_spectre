@@ -3,6 +3,7 @@ from langchain_core.tools import BaseTool
 
 from langgraph.graph import END, StateGraph, START
 from langgraph.prebuilt import ToolNode, tools_condition
+from langgraph.types import StreamWriter
 
 from app.ai_engineering.agent.state import AgentState
 
@@ -25,11 +26,12 @@ def build_graph(
 
     builder = StateGraph(AgentState)
 
-    async def llm_node(state: AgentState):
+    async def llm_node(state: AgentState, writer: StreamWriter):
 
         return await call_model(
             state=state,
             tools=tools,
+            writer=writer,
         )
 
     builder.add_node(

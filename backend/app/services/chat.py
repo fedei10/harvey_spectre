@@ -144,6 +144,8 @@ async def stream_chat(
                   "conversation_id": conversation_id})
     question = message  # `message` is reused for graph messages below
     has_text = False
+    # Text of the finished model steps, and of the current one.
+    kept, step = "", ""
     started = {}
     active_tools: dict[str, str] = {}
     try:
@@ -155,6 +157,12 @@ async def stream_chat(
             stream_mode=["messages", "updates", "custom"],
         ):
             if kind == "custom":  # tool frames from the plan and verify nodes
+                if data["type"] == "replace":  # the current step's text was withdrawn or rewritten
+                    if step == data["text"]:
+                        continue
+                    step = data["text"]
+                    has_text = bool(kept + step)
+                    data = {**data, "text": kept + step}
                 yield _event(data)
                 continue
             if kind == "messages":
@@ -169,6 +177,7 @@ async def stream_chat(
                     if not has_text:
                         event("first_token")
                     has_text = True
+                    step += text
                     yield _event({"type": "delta", "text": text})
                 continue
 
@@ -191,6 +200,8 @@ async def stream_chat(
                         "input": _tool_output(call.get("args", {})),
                     })
 
+            if "tools" in data:
+                kept, step = kept + step, ""
             for message in data.get("tools", {}).get("messages", []):
                 if not isinstance(message, ToolMessage):
                     continue

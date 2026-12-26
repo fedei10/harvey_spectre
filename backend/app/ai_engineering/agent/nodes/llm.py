@@ -144,6 +144,7 @@ async def call_model(
     state: AgentState,
     *,
     tools: list[BaseTool],
+    writer=None,
 ):
 
     model = state.get("model") or settings.FREELLMAPI_MODEL_NAME
@@ -236,6 +237,8 @@ async def call_model(
                 raise ModelProvidersUnavailable(
                     f"All model providers failed: {type(exc).__name__}"
                 ) from exc
+            if writer:  # drop what the failed attempt already streamed
+                writer({"type": "replace", "text": ""})
             if auto and model != "auto":
                 model = "auto"
                 llm = get_llm(model="auto", tools=tools, timeout=step_timeout)

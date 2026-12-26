@@ -12,7 +12,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 from app.ai_engineering.agent.graph import build_graph
 from app.ai_engineering.agent.nodes import llm
-from app.ai_engineering.agent.nodes.verify import cited_claims
+from app.ai_engineering.agent.nodes.verify import answer_problem, cited_claims
 from app.ai_engineering.agent.tools.article_history import excerpt, timeline
 from app.api.auth import current_user
 from app.main import app
@@ -86,6 +86,62 @@ async def test_a_failed_plan_or_check_never_breaks_the_answer():
     results = {e["name"]: e["output"] for e in events if e["type"] == "tool_result"}
     assert results["plan_research"]["status"] == results["verify_citations"]["status"] == "unavailable"
     assert not any(e["type"] == "error" for e in events) and "private" not in str(events)
+
+
+def test_unusable_answers_are_recognised():
+    mixed = ("نعم، يمكن تبني الرضيع ولكن subject إلى شروط according to Tunisian law. الأطفال whose family incapable of "
+             f"ensuring their education `{A}`.")
+    clean = (f"أن يكون المتبني متزوجا وبالغا وكامل الأهلية `{A}`. يصدر الحكم قاضي الناحية (Juge cantonal) "
+             f"ويبلغ إلى CNSS في أجل ثلاثين يوما من تاريخ الحكم النهائي `{A}`.")
+    shown = {A: {}}
+    assert answer_problem(mixed, shown) == "mixed_language"
+    assert answer_problem(clean, shown) is None
+    assert answer_problem("حسب المادة 9 من القانون عدد 58-27.", shown) == "no_citation"
+    assert answer_problem("La loi n° 58-27, article 9, le permet.", shown) == "no_citation"
+    assert answer_problem(f"La loi n° 58-27, article 9, le permet `{A}`.", shown) is None
+    assert answer_problem("Je n'ai trouvé aucun texte sur ce point.", shown) is None
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("rewrite, shown", [
+    (f"L'article 14 fixe un mois `{A}`.", "new"),
+    ("La loi 66-27, article 14, encore sans source.", "old"),  # no better: keep the first
+    (RuntimeError("private"), "old"),
+])
+async def test_an_answer_without_citations_is_rewritten_once(rewrite, shown):
+    graph = build_graph(InMemorySaver(), tools=[search])
+    call = model(tool_calls=[{"name": "search_legal_documents", "args": {"query": "x"}, "id": "1"}])
+    draft = "La loi n° 66-27, article 14, fixe un mois."
+    helper = AsyncMock()
+    helper.ainvoke.side_effect = [rewrite if isinstance(rewrite, Exception) else AIMessage(content=rewrite),
+                                  AIMessage(content='[{"claim":1,"verdict":"supported"}]')]
+    with patch("app.ai_engineering.agent.nodes.llm.get_llm", side_effect=[call, FakeListChatModel(responses=[draft])]), \
+         patch("app.ai_engineering.agent.nodes.verify.get_llm", return_value=helper):
+        events = await run(graph)
+    expected = rewrite if shown == "new" else draft
+    assert [e["text"] for e in events if e["type"] == "replace"] == ([rewrite] if shown == "new" else [])
+    assert not any(e["type"] == "error" for e in events) and events[-1]["type"] == "done"
+    _, reply = await get_conversation(graph, "c1", user_id="u")
+    assert reply["text"] == expected
+
+
+@pytest.mark.anyio
+async def test_text_of_a_failed_attempt_is_withdrawn():
+    failures = [TimeoutError()]
+
+    class BreaksOnce(FakeListChatModel):
+        async def _astream(self, *args, **kwargs):
+            async for chunk in super()._astream(*args, **kwargs):
+                yield chunk
+            if failures:
+                raise failures.pop()
+
+    with patch("app.ai_engineering.agent.nodes.llm.get_llm", return_value=BreaksOnce(responses=["Moitié", "Entier"])):
+        events = await run(build_graph(InMemorySaver(), tools=[]))
+    text = ""
+    for e in events:
+        text = e["text"] if e["type"] == "replace" else text + e.get("text", "")
+    assert text == "Entier" and sum(e["type"] == "replace" for e in events) == 1
 
 
 @pytest.mark.anyio

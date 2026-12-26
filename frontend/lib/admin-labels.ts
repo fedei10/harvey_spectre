@@ -48,6 +48,7 @@ export const eventLabel = (key: string, lang: string) =>
       tool_result: ["Outil", "أداة"],
       retrieval: ["Recherche dans l’index", "البحث في الفهرس"],
       unseen_citations: ["Citations hors sources", "استشهادات خارج المصادر"],
+      answer_rewrite: ["Réponse réécrite", "إعادة صياغة الإجابة"],
       stream_error: ["Réponse en erreur", "خطأ في الإجابة"],
       stream_done: ["Réponse terminée", "اكتملت الإجابة"],
       exception: ["Exception", "استثناء"],

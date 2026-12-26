@@ -163,6 +163,10 @@ export function useBackendChat(conversationId: string, restore = false) {
             text: message.text + event.text,
           }))
         }
+        if (event.type === "replace") {
+          receivedText = event.text !== ""
+          upsertReply((message) => ({ ...message, text: event.text }))
+        }
       }
       if (controller.signal.aborted) updateReply({ state: "stopped" })
       else if (!receivedText)

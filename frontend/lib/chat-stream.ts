@@ -26,6 +26,8 @@ export type ToolActivity = {
 export type ChatEvent =
   | { type: "start"; conversation_id: string; message_id: string }
   | { type: "delta"; text: string }
+  // The whole reply so far: a failed or unusable attempt was rewritten.
+  | { type: "replace"; text: string }
   | {
       type: "tool_start"
       call_id: string
@@ -48,7 +50,8 @@ function parseEvent(data: string): ChatEvent {
     (event?.type === "start" &&
       typeof event.conversation_id === "string" &&
       typeof event.message_id === "string") ||
-    (event?.type === "delta" && typeof event.text === "string") ||
+    ((event?.type === "delta" || event?.type === "replace") &&
+      typeof event.text === "string") ||
     (event?.type === "tool_start" &&
       typeof event.call_id === "string" &&
       typeof event.name === "string" &&

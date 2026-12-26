@@ -31,6 +31,7 @@ test('preserves live tool lifecycle events and structured results', async () => 
     {type:'tool_start',call_id:'call-1',name:'web_search',input:{query:'Tunisia news'}},
     {type:'tool_result',call_id:'call-1',name:'web_search',output:{status:'ok',results:[]},error:null},
     {type:'delta',text:'Here is what I found.'},
+    {type:'replace',text:'Here is what I found, with sources.'},
     {type:'done'},
   ]
   assert.deepEqual(await collect(stream(events.map(frame).join(''),3)),events)
