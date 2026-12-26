@@ -154,6 +154,20 @@ The improvement loop never indexes anything by itself. Gaps become candidates on
 
 Missing statutes take a shorter path. The chat stream stores a signal in `chat_gap_signals` (question text, no user id) when a statute the user named is not in the index; `collect --chat` turns signals into gaps, and `missing-laws` adds the statutes that only Arabic issues print. `discover` downloads official copies and keeps one only if `web_law.check_law` accepts it: French, the expected number, articles in sequence. After `review`, `publish --index NAME` writes its articles straight into that index. It is safe to repeat and must be repeated after each new index. To undo it, delete by `corpus: "web-official"`. The checks do not establish that a law is in force.
 
+### Agent features
+
+All of these use the existing SSE frames. Steps the graph runs itself (`plan_research`, `verify_citations`) are sent as `tool_start`/`tool_result` pairs and saved in the message's `response_metadata`, so a reloaded conversation shows them again.
+
+| Feature | Code | Notes |
+|---|---|---|
+| Citation check | `agent/nodes/verify.py` | Runs after every cited answer. A second model call compares each claim with its passages. It flags claims and never rewrites the streamed answer. It gives up after 25 s, and the interface then says that the check was unavailable. |
+| Article history | `agent/tools/article_history.py` | Tool `trace_article_history`. Uses `provision_links` (commerce, travail, sociétés commerciales) and title/text matching for other codes. Results are unreviewed. |
+| Research mode | `agent/nodes/plan.py` | `mode: "research"` on the chat request. Three to five searches run in parallel, then a memo. |
+| Document review | `services/documents.py`, `POST /v1/documents` | PDF, DOCX or text, 5 MB, 60 pages, first 30,000 characters, no OCR. The file is not stored. Its text is sent to the model providers and kept in the conversation's checkpoint (`document`) until the conversation is deleted. |
+| Letters | `agent/tools/letter.py` | Tool `prepare_letter`. Editing, approval and download happen in the browser. Nothing is sent. |
+
+Checkpoint state gained two optional keys, `mode` and `document`.
+
 ### PDF library
 
 `/bibliotheque` searches the official PDFs on the external disk: JORT issues (`jort-pdfs/`, with their Markdown text), the statutes printed in them, and the circulars and notes of `tunisian_legal_corpus/`. The index is one SQLite FTS5 file, `dataset2/derived/library/library.sqlite`. Pages and PDFs are public, like the publications themselves; the service is read-only and returns only files the index names.

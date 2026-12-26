@@ -4,6 +4,9 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, ConfigDict
 
 
+MAX_DOCUMENT_CHARS = 30_000
+
+
 class ChatRequest(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
     message: str = Field(min_length=1)
@@ -11,6 +14,14 @@ class ChatRequest(BaseModel):
     model: str | None = None
     # Replace the latest turn instead of adding a new one.
     regenerate: bool = False
+    mode: Literal["research"] | None = None
+    # Text returned by POST /v1/documents.
+    document: str | None = Field(default=None, max_length=MAX_DOCUMENT_CHARS)
+
+
+class DocumentText(BaseModel):
+    text: str
+    truncated: bool
 
 
 class ChatResponse(BaseModel):

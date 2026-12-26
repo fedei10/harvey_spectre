@@ -2,11 +2,13 @@
 from elasticsearch import AsyncElasticsearch
 from langchain_core.tools import BaseTool
 
+from app.ai_engineering.agent.tools.article_history import create_article_history_tool
 from app.ai_engineering.agent.tools.legal_documents import (
     create_lookup_legal_reference_tool,
     create_read_legal_document_tool,
 )
 from app.ai_engineering.agent.tools.legal_search import create_legal_search_tool
+from app.ai_engineering.agent.tools.letter import prepare_letter
 from app.ai_engineering.agent.tools.web_page import create_fetch_web_page_tool
 from app.ai_engineering.agent.tools.web_search import (
     create_official_search_tool,
@@ -33,6 +35,8 @@ def create_chat_tools(
         ),
         create_lookup_legal_reference_tool(elasticsearch_client, index_name),
         create_read_legal_document_tool(elasticsearch_client, index_name),
+        create_article_history_tool(elasticsearch_client, index_name),
+        prepare_letter,
         create_web_search_tool(client=web_search_client),
         create_official_search_tool(web_search_client),
         create_fetch_web_page_tool(

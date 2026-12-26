@@ -51,9 +51,11 @@ class LifespanTests(unittest.IsolatedAsyncioTestCase):
                         "web_search",
                         "search_official_sources",
                         "fetch_web_page",
+                        "trace_article_history",
+                        "prepare_letter",
                     },
                 )
-                self.assertEqual(len(registered_tools), 6)
+                self.assertEqual(len(registered_tools), 8)
                 self.assertIs(application.state.graph, build.return_value)
             context.__aexit__.assert_awaited_once()
 

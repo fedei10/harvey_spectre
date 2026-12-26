@@ -1,9 +1,10 @@
+import asyncio
 import logging
 from typing import Annotated, Any
 from uuid import uuid4
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Path
+from fastapi import APIRouter, Depends, HTTPException, Path, Request
 from fastapi.responses import StreamingResponse
 
 from app.api.auth import User, current_user
@@ -17,10 +18,12 @@ from app.api.dependencies import (
 )
 from app.core.config import settings
 from app.schemas.chat import (
+    MAX_DOCUMENT_CHARS,
     ChatRequest,
     ChatResponse,
     ConversationResponse,
     ConversationSummary,
+    DocumentText,
     FeedbackRequest,
     RenameRequest,
 )
@@ -31,6 +34,7 @@ from app.services.chat import (
     stream_chat,
 )
 from app.services.chat_errors import chat_error
+from app.services.documents import MAX_FILE_BYTES, UnreadableDocument, extract_text
 from app.infrastructure.providers.freellm_api import get_available_models
 
 logger = logging.getLogger(__name__)
@@ -72,6 +76,7 @@ async def chat_endpoint(
             graph, chat_request.message, conversation_id,
             chat_request.model, user_id=user["id"],
             regenerate=chat_request.regenerate,
+            mode=chat_request.mode, document=chat_request.document,
         )
     except Exception as exc:
         status, detail = chat_error(exc)
@@ -92,13 +97,29 @@ async def chat_stream_endpoint(
     return StreamingResponse(
         stream_chat(graph, chat_request.message, conversation_id,
             chat_request.model, user_id=user["id"],
-            regenerate=chat_request.regenerate, gap_store=signals),
+            regenerate=chat_request.regenerate,
+            mode=chat_request.mode, document=chat_request.document, gap_store=signals),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache, no-transform",
             "X-Accel-Buffering": "no",
         },
     )
+
+
+@router.post("/documents", response_model=DocumentText, dependencies=[Depends(chat_rate_limit)])
+async def read_document(request: Request):
+    """Extract the text of an attached PDF, DOCX or text file. The file is not kept."""
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > MAX_FILE_BYTES:
+            raise HTTPException(413, "too_large")
+    try:
+        text, truncated = await asyncio.to_thread(extract_text, bytes(data), MAX_DOCUMENT_CHARS)
+    except UnreadableDocument as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return DocumentText(text=text, truncated=truncated)
 
 
 @router.get("/conversations", response_model=list[ConversationSummary])

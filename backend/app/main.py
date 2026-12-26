@@ -15,6 +15,8 @@ from app.ai_engineering.agent.tools.registry import create_chat_tools
 
 
 from redis import asyncio as aioredis
+from redis.asyncio.retry import Retry
+from redis.backoff import NoBackoff
 
 from app.ai_engineering.agent.research import GradedRetriever
 from app.infrastructure.redis.rate_limit import RateLimiter
@@ -58,6 +60,7 @@ async def lifespan(app: FastAPI):
             redis_client = aioredis.Redis(
                 host=settings.REDIS_HOST, port=settings.REDIS_PORT, password=settings.REDIS_PASSWORD,
                 username="default", socket_connect_timeout=0.5, socket_timeout=0.5,
+                retry=Retry(NoBackoff(), 0),  # the limiter has a local fallback
             )
             app.state.rate_limiter = RateLimiter(settings.CHAT_RATE_LIMIT_PER_MINUTE, redis=redis_client)
 

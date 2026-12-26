@@ -1,7 +1,6 @@
 import asyncio
 import json
 import logging
-import re
 import time
 
 from app.infrastructure.telemetry import TOOLS, event, graph_run
@@ -16,12 +15,11 @@ from langchain_core.messages import (
     ToolMessage,
 )
 
+from app.ai_engineering.agent.nodes.verify import CITATION, plain_hyphens
 from app.ai_engineering.legal_rag.improvement import turn_signals
 from app.services.chat_errors import chat_error
 
 logger = logging.getLogger(__name__)
-
-CITATION = re.compile(r"[\w-]+(?:/[\w.-]+)+(?::\w+)*:L\d+:\d+")
 
 
 def unseen_citations(messages) -> list[str]:
@@ -29,8 +27,7 @@ def unseen_citations(messages) -> list[str]:
     if not messages or not isinstance(messages[-1], AIMessage):
         return []
     shown = " ".join(f"{m.text} {getattr(m, 'artifact', None) or ''}" for m in messages[:-1])
-    # Some models write ids with typographic hyphens (U+2010-2012).
-    answer = re.sub("[\u2010-\u2012]", "-", messages[-1].text)
+    answer = plain_hyphens(messages[-1].text)
     return sorted(set(CITATION.findall(answer)) - set(CITATION.findall(shown)))
 
 
@@ -41,6 +38,12 @@ def _config(conversation_id: str, user_id: str | None) -> dict:
         else conversation_id
     )
     return {"configurable": {"thread_id": thread}}
+
+
+def _turn(message: str, model: str | None, mode: str | None, document: str | None) -> dict:
+    turn = {"messages": [HumanMessage(content=message)], "model": model, "mode": mode}
+    # Left out otherwise, so an earlier attachment stays with the conversation.
+    return {**turn, "document": document} if document else turn
 
 
 async def drop_last_turn(graph, config: dict, message: str) -> None:
@@ -75,13 +78,15 @@ async def run_chat(
     *,
     user_id: str | None = None,
     regenerate: bool = False,
+    mode: str | None = None,
+    document: str | None = None,
 ) -> tuple[str, str]:
     conversation_id = conversation_id or str(uuid4())
     if regenerate:
         await drop_last_turn(graph, _config(conversation_id, user_id), message)
 
     result = await graph.ainvoke(
-        {"messages": [HumanMessage(content=message)], "model": model},
+        _turn(message, model, mode, document),
         {**_config(conversation_id, user_id), **graph_run()},
     )
     response = result["messages"][-1].text
@@ -130,6 +135,8 @@ async def stream_chat(
     *,
     user_id: str | None = None,
     regenerate: bool = False,
+    mode: str | None = None,
+    document: str | None = None,
     gap_store=None,
 ) -> AsyncIterator[str]:
     conversation_id = conversation_id or str(uuid4())
@@ -142,12 +149,15 @@ async def stream_chat(
     try:
         if regenerate:
             await drop_last_turn(graph, _config(conversation_id, user_id), message)
-        async for mode, data in graph.astream(
-            {"messages": [HumanMessage(content=message)], "model": model},
+        async for kind, data in graph.astream(
+            _turn(message, model, mode, document),
             {**_config(conversation_id, user_id), **graph_run()},
-            stream_mode=["messages", "updates"],
+            stream_mode=["messages", "updates", "custom"],
         ):
-            if mode == "messages":
+            if kind == "custom":  # tool frames from the plan and verify nodes
+                yield _event(data)
+                continue
+            if kind == "messages":
                 chunk, meta = data
                 if not (
                     isinstance(chunk, AIMessageChunk)
@@ -162,10 +172,10 @@ async def stream_chat(
                     yield _event({"type": "delta", "text": text})
                 continue
 
-            if mode != "updates" or not isinstance(data, dict):
+            if kind != "updates" or not isinstance(data, dict):
                 continue
 
-            for message in data.get("llm", {}).get("messages", []):
+            for message in [m for node in ("plan", "llm") for m in (data.get(node) or {}).get("messages", [])]:
                 if not isinstance(message, AIMessage):
                     continue
                 for call in message.tool_calls:
@@ -260,6 +270,10 @@ def conversation_messages(messages) -> list[dict]:
                     "tools": [],
                 }
                 result.append(reply)
+            for key, name in (("plan", "plan_research"), ("verification", "verify_citations")):
+                if output := message.response_metadata.get(key):
+                    reply["tools"].append({"id": f"{key}-{message.id}", "name": name, "input": {},
+                                           "state": "complete", "output": output})
             for call in message.tool_calls:
                 activity = {
                     "id": str(call["id"]),

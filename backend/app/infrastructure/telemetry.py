@@ -14,7 +14,7 @@ from starlette.datastructures import Headers, MutableHeaders
 
 _current = ContextVar("diagnostic", default=None)
 TOOLS = {"web_search", "search_official_sources", "fetch_web_page", "read_legal_document",
-         "lookup_legal_reference", "search_legal_documents"}
+         "lookup_legal_reference", "search_legal_documents", "trace_article_history", "prepare_letter"}
 
 
 @contextmanager
