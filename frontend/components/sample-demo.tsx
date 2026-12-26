@@ -119,7 +119,7 @@ export function SampleDemo() {
         </p>
         <Link
           className={`sample-source ${source ? "is-shown" : "is-pending"}`}
-          href={route(lang, "bibliotheque/journal-officiel")}
+          href={route(lang, "bibliotheque?type=jort")}
           // Revealed every cycle: a viewport prefetch on each reveal blocked the main thread.
           prefetch={false}
           tabIndex={source ? undefined : -1}

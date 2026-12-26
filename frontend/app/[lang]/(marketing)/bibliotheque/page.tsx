@@ -6,15 +6,21 @@ import {
   Search,
   SlidersHorizontal,
 } from "lucide-react"
-import { collections, documents } from "@/lib/library"
+import {
+  collections,
+  library,
+  type LibraryItem,
+  type LibraryResults,
+} from "@/lib/library"
 import { choose, route, type PageParams, type Language } from "@/lib/language"
-type Filters = { q?: string; type?: string; year?: string; language?: string }
-const normalize = (s: string) =>
-  s
-    .toLocaleLowerCase()
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 1632))
+type Filters = {
+  q?: string
+  type?: string
+  year?: string
+  language?: string
+  page?: string
+}
+const FIRST_YEAR = 1956
 export default async function Library({
   params,
   searchParams,
@@ -25,29 +31,38 @@ export default async function Library({
   const path = route(lang, "bibliotheque")
   const currentLanguage: Language = lang === "ar" ? "ar" : "fr"
   const groups = collections(currentLanguage)
-  const edition: Language =
-    filters.language === "ar" || filters.language === "fr"
-      ? filters.language
-      : currentLanguage
-  const query = typeof filters.q === "string" ? filters.q.trim() : ""
-  const items = documents(edition).filter((d) => {
-    const variants = [...documents("fr"), ...documents("ar")].filter(
-      (v) => v.id === d.id
-    )
-    return (
-      (!filters.type || filters.type === d.group) &&
-      (!filters.year || filters.year === d.year) &&
-      normalize(
-        variants
-          .map((v) => [v.title, v.ref, v.year, v.summary].join(" "))
-          .join(" ")
-      ).includes(normalize(query))
-    )
-  })
+  const text = (value: unknown) =>
+    typeof value === "string" ? value.trim() : ""
+  const query = text(filters.q).slice(0, 200)
   const filterCount = [filters.type, filters.year, filters.language].filter(
     Boolean
   ).length
   const filtered = Boolean(query || filterCount)
+  const search = new URLSearchParams()
+  if (query) search.set("q", query)
+  if (groups.some((g) => g.id === filters.type))
+    search.set("type", text(filters.type))
+  if (/^\d{4}$/.test(text(filters.year))) search.set("year", text(filters.year))
+  if (filters.language === "fr" || filters.language === "ar")
+    search.set("lang", filters.language)
+  const current = Math.min(50, Math.max(1, Number(filters.page) || 1))
+  const found = filtered
+    ? await library<LibraryResults>(`search?${search}&page=${current}`)
+    : null
+  const results = found === "missing" ? null : found
+  const items = results?.items ?? []
+  const lastPage = results ? Math.ceil(results.total / results.page_size) : 1
+  const pageLink = (page: number) => {
+    const next = new URLSearchParams()
+    for (const key of ["q", "type", "year", "language"] as const)
+      if (text(filters[key])) next.set(key, text(filters[key]))
+    next.set("page", String(page))
+    return `${path}?${next}`
+  }
+  const years = Array.from(
+    { length: new Date().getFullYear() - FIRST_YEAR + 1 },
+    (_, i) => String(new Date().getFullYear() - i)
+  )
   const number = new Intl.NumberFormat(
     currentLanguage === "ar" ? "ar-TN" : "fr-TN"
   )
@@ -96,7 +111,7 @@ export default async function Library({
               [
                 "year",
                 t("Année de publication", "سنة النشر"),
-                ["2021", "1999"].map((v) => [v, v]),
+                years.map((v) => [v, v]),
               ],
               [
                 "language",
@@ -135,7 +150,7 @@ export default async function Library({
           <div className="result-heading">
             <h2>
               {filtered ? t("Textes", "النصوص") : t("Collections", "المجموعات")}
-              {filtered && <span> ({number.format(items.length)})</span>}
+              {results && <span> ({number.format(results.total)}{results.total >= 1000 && "+"})</span>}
             </h2>
             {filtered && (
               <Link href={path}>{t("Effacer la recherche", "مسح البحث")}</Link>
@@ -143,30 +158,47 @@ export default async function Library({
           </div>
           {filtered ? (
             items.length ? (
-              items.map((d) => (
-                <Link
-                  key={d.id}
-                  href={path + "/" + d.id + "?edition=" + edition}
-                  className="library-row panel"
-                  lang={edition}
-                  dir={edition === "ar" ? "rtl" : "ltr"}
-                >
-                  <div>
-                    <span className="kicker">
-                      {d.ref} · {d.year}
+              <>
+                {items.map((item) => (
+                  <ResultRow
+                    key={item.id}
+                    item={item}
+                    lang={currentLanguage}
+                    path={path}
+                  />
+                ))}
+                {lastPage > 1 && (
+                  <nav
+                    className="library-pages"
+                    aria-label={t("Pages de résultats", "صفحات النتائج")}
+                  >
+                    {current > 1 && (
+                      <Link className="btn outline" href={pageLink(current - 1)}>
+                        {t("Précédent", "السابق")}
+                      </Link>
+                    )}
+                    <span>
+                      {number.format(current)} / {number.format(lastPage)}
                     </span>
-                    <h3>{d.title}</h3>
-                    <p>{d.summary}</p>
-                  </div>
-                  <ArrowUpRight />
-                </Link>
-              ))
+                    {current < lastPage && (
+                      <Link className="btn outline" href={pageLink(current + 1)}>
+                        {t("Suivant", "التالي")}
+                      </Link>
+                    )}
+                  </nav>
+                )}
+              </>
             ) : (
               <p className="panel">
-                {t(
-                  "Aucun texte ne correspond à ces filtres.",
-                  "لا توجد نصوص تطابق عوامل التصفية."
-                )}
+                {results
+                  ? t(
+                      "Aucun texte ne correspond à cette recherche.",
+                      "لا توجد نصوص تطابق هذا البحث."
+                    )
+                  : t(
+                      "La bibliothèque est momentanément indisponible. Réessayez dans un instant.",
+                      "المكتبة غير متاحة مؤقتاً. أعد المحاولة بعد لحظات."
+                    )}
               </p>
             )
           ) : (
@@ -175,5 +207,46 @@ export default async function Library({
         </section>
       </form>
     </main>
+  )
+}
+
+function ResultRow({
+  item,
+  lang,
+  path,
+}: {
+  item: LibraryItem
+  lang: Language
+  path: string
+}) {
+  const t = (fr: string, ar: string) => choose(lang, fr, ar)
+  const statute = item.kind !== "page"
+  return (
+    <Link
+      href={`${path}/${item.key}?page=${item.page}`}
+      className="library-row panel"
+      prefetch={false}
+    >
+      <div>
+        <span className="kicker">
+          {[
+            statute ? item.doc_title : item.year,
+            `p. ${item.page}`,
+            item.has_pdf ? "PDF" : t("Texte", "نص"),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </span>
+        <h3 lang={item.lang} dir="auto">
+          {item.title}
+        </h3>
+        {item.excerpt && (
+          <p lang={item.lang} dir="auto">
+            {item.excerpt}
+          </p>
+        )}
+      </div>
+      <ArrowUpRight />
+    </Link>
   )
 }

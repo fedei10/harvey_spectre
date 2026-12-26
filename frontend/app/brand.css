@@ -941,6 +941,7 @@ html[dir="rtl"] .flip-rtl {
 }
 .session-list {
   flex: 1;
+  grid-template-columns: minmax(0, 1fr);
   min-height: 0;
   overflow-y: auto;
   display: grid;
@@ -1121,6 +1122,8 @@ html[dir="rtl"] .flip-rtl {
   gap: 12px;
 }
 .chat-top h1 {
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 1.02rem;
   font-weight: 620;
   letter-spacing: -0.015em;
@@ -1192,6 +1195,13 @@ html[lang="ar"] .welcome h2 {
   border-radius: 11px;
   box-shadow: none;
   background: var(--sheet);
+}
+/* The whole composer shows focus; an outline on the textarea cuts it in two. */
+.prompt-surface textarea:focus-visible {
+  outline: none;
+}
+.prompt-surface [data-slot="input-group"]:focus-within {
+  border-color: var(--sage);
 }
 .prompt-surface button[type="submit"] {
   background: var(--sage-fill);
@@ -1293,6 +1303,8 @@ html[lang="ar"] .welcome h2 {
 .citation-number,
 .citation-chip {
   display: inline-grid;
+  flex: none;
+  white-space: nowrap;
   place-items: center;
   min-width: 1.3rem;
   height: 1.3rem;
@@ -1300,7 +1312,6 @@ html[lang="ar"] .welcome h2 {
   border-radius: 999px;
   font-size: 0.7rem;
   font-weight: 650;
-  font-variant-numeric: tabular-nums;
   line-height: 1;
   background: var(--wash-sage-strong);
   color: var(--ink);
@@ -2498,6 +2509,15 @@ html[lang="ar"] .trial-price { font-family: var(--font-sans); font-weight: 700; 
 .reader-grid .passage { border-radius: 6px; background: var(--wash-sage); padding: clamp(16px,2vw,28px); }
 .reader-grid .passage p { max-width: 60ch; }
 .reader-grid aside { align-self: start; }
+.pdf-frame { display: block; width: 100%; height: min(80vh, 1000px); border: 1px solid var(--line); border-radius: 6px; }
+.reader-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 14px; }
+.page-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.issue-laws { max-height: 60vh; overflow-y: auto; margin: 10px 0 16px; padding: 0; list-style: none; }
+.issue-laws li { border-block-end: 1px solid var(--line); }
+.issue-laws a { display: grid; gap: 2px; padding-block: 9px; font-size: .86rem; line-height: 1.45; }
+.issue-laws a:hover span { text-decoration: underline; }
+.issue-laws small { color: var(--soft); }
+.library-pages { display: flex; align-items: center; justify-content: center; gap: 16px; margin-block: 20px; }
 
 @media (max-width: 730px) {
   .site-head .primary-nav { height: 44px; }
@@ -2672,3 +2692,6 @@ html:not(.dark) .theme-icon-dark {
   .site-head .theme-toggle { display: none; }
   .site-foot .theme-toggle { display: grid; margin-inline-start: auto; }
 }
+
+/* Focused as soon as the model picker opens: the text cursor is enough. */
+[data-slot="command-input"]:focus-visible { outline: none; }

@@ -32,7 +32,7 @@ export default async function Demo({ params }: PageParams) {
       <div className="actions">
         <Link
           className="btn slate"
-          href={route(lang, "bibliotheque/journal-officiel")}
+          href={route(lang, "bibliotheque?type=jort")}
         >
           {t("[1] Ouvrir le document", "[١] فتح الوثيقة")}{" "}
           <ArrowUpRight size={16} aria-hidden="true" />

@@ -52,7 +52,13 @@ export function messageSources(message: ChatMessage): ChatSource[] {
           .join(" · ")
         found.set(id, {
           id,
-          title: string(item.title) || id,
+          title: [
+            // Drop the gazette's footnote marker: "… code du travail (1)."
+            string(item.title).replace(/\s*\(\d\)\.?\s*$/, "") || id,
+            string(item.article_number) && "art. " + item.article_number,
+          ]
+            .filter(Boolean)
+            .join(" – "),
           excerpt: string(item.text),
           reference,
           location: string(item.source_path),
@@ -78,4 +84,22 @@ export function messageSources(message: ChatMessage): ChatSource[] {
     }
   }
   return [...found.values()]
+}
+
+/** The sources the answer cites, or all of them when it cites none by id. */
+export function citedSources(message: ChatMessage): ChatSource[] {
+  const all = messageSources(message)
+  const text = message.text.replace(/[‐-‒]/g, "-")
+  const cited = all.filter((s) => text.includes(s.id))
+  return cited.length ? cited : all
+}
+
+/** The library page of a JORT passage: "journal-officiel/fr/1994/015.md" → its issue. */
+export function gazettePath(location?: string, pages?: string) {
+  const match = location?.match(
+    /^journal-officiel\/(fr|ar)\/(\d{4})\/([\w-]+)\.md$/
+  )
+  if (!match) return undefined
+  const page = pages?.match(/^\d+/)?.[0]
+  return `bibliotheque/jort-${match[1]}-${match[2]}-${match[3]}${page ? `?page=${page}` : ""}`
 }

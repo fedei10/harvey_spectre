@@ -18,7 +18,7 @@ export function linkCitations(text: string, numbers: Map<string, number>) {
   // Longest first, so an id never matches inside a longer one.
   ids.sort((a, b) => b.length - a.length)
   const pattern = new RegExp(
-    `(?:citation[_ ]id\\s*[:=]\\s*)?\`?(${ids.map(escape).join("|")})\`?`,
+    `\`?(?:citation[_ ]id\\s*[:=]?\\s*)?\`?(${ids.map(escape).join("|")})\`?`,
     "g"
   )
   const chip = (n: number) => `<${CITATION_TAG} n="${n}"></${CITATION_TAG}>`

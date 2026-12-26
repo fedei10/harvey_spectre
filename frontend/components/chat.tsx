@@ -13,6 +13,7 @@ import {
   ConversationDownload,
   ConversationEmptyState,
   ConversationScrollButton,
+  ScrollOnSend,
 } from "@/components/ai-elements/conversation"
 import { ChatMessage, Citations } from "./chat-message"
 import { PromptForm } from "./prompt-form"
@@ -24,6 +25,7 @@ import { Spinner } from "./ui/spinner"
 import { useBackendChat } from "@/hooks/use-backend-chat"
 import { useLanguage } from "@/lib/use-language"
 import { messageSources, type ChatSource } from "@/lib/chat-sources"
+import { chatErrorText } from "@/lib/chat-errors"
 import type { ChatMessage as BackendMessage } from "@/lib/chat-stream"
 
 function toThreadMessage(m: BackendMessage): ThreadMessageLike {
@@ -206,6 +208,9 @@ export function Chat({
                   </p>
                 )}
               </ConversationContent>
+              <ScrollOnSend
+                sent={messages.filter((m) => m.role === "user").length}
+              />
               <ConversationScrollButton
                 aria-label={t("Dernier message", "آخر رسالة")}
               />
@@ -213,7 +218,7 @@ export function Chat({
             <div className="composer-wrap">
               {error && (
                 <div role="alert" className="chat-error">
-                  <span>{error.message}</span>
+                  <span>{t(...chatErrorText(error.message))}</span>
                   <span className="flex items-center gap-1">
                     {messages.some((m) => m.role === "user") && (
                       <button

@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import type { UIMessage } from "ai";
 import { ArrowDownIcon, DownloadIcon } from "lucide-react";
 import type { ComponentProps } from "react";
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import { StickToBottom, useStickToBottomContext } from "use-stick-to-bottom";
 
 export type ConversationProps = ComponentProps<typeof StickToBottom>;
@@ -98,6 +98,15 @@ export const ConversationScrollButton = ({
       </Button>
     )
   );
+};
+
+/** Follow the reply after a send, even when the reader had scrolled up. */
+export const ScrollOnSend = ({ sent }: { sent: number }) => {
+  const { scrollToBottom } = useStickToBottomContext();
+  useEffect(() => {
+    if (sent) void scrollToBottom();
+  }, [sent, scrollToBottom]);
+  return null;
 };
 
 const getMessageText = (message: UIMessage): string =>

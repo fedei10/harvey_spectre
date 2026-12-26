@@ -1,3 +1,4 @@
+import { observeProxy } from "@/lib/proxy-telemetry"
 import { auth } from "@clerk/nextjs/server"
 import { z } from "zod"
 
@@ -11,6 +12,10 @@ const requestSchema = z.object({
 })
 
 export async function POST(req: Request) {
+  return observeProxy("/api/chat", (id) => forwardChat(req, id))
+}
+
+async function forwardChat(req: Request, requestId: string) {
   const token = await (await auth()).getToken()
   if (!token) return new Response("Login required.", { status: 401 })
   const parsed = requestSchema.safeParse(await req.json().catch(() => null))
@@ -25,7 +30,7 @@ export async function POST(req: Request) {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+          "X-Request-ID": requestId, Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(parsed.data),
         signal: req.signal,

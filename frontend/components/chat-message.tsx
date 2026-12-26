@@ -36,7 +36,7 @@ import { type ChatMessage as BackendMessage } from "@/lib/chat-stream"
 
 import { Mascot } from "./brand"
 import { useLanguage } from "@/lib/use-language"
-import { messageSources, type ChatSource } from "@/lib/chat-sources"
+import { citedSources, type ChatSource } from "@/lib/chat-sources"
 import { toolSummary, toolTitle } from "@/lib/chat-tools"
 import { CITATION_TAG, linkCitations } from "@/lib/chat-citations"
 
@@ -119,7 +119,10 @@ export function ChatMessage({
             />
             <ToolContent>
               <ToolInput input={activity.input} />
-              <ToolOutput output={activity.output} errorText={activity.error} />
+              <ToolOutput output={activity.output} errorText={
+                  activity.error &&
+                  t("Cette recherche n’a pas abouti.", "لم يكتمل هذا البحث.")
+                } />
             </ToolContent>
           </Tool>
         )
@@ -131,17 +134,34 @@ export function ChatMessage({
             dir="auto"
             allowedTags={citationTags}
             components={citationComponents}
+            // An unclosed "[… citation" would stream as a link button around the chip.
+            remend={{ links: false }}
+            translations={{
+              openExternalLink: t("Ouvrir un lien externe ?", "فتح رابط خارجي؟"),
+              externalLinkWarning: t(
+                "Vous allez quitter 9anounji pour un site externe.",
+                "ستغادر قانونجي إلى موقع خارجي."
+              ),
+              openLink: t("Ouvrir le lien", "فتح الرابط"),
+              copyLink: t("Copier le lien", "نسخ الرابط"),
+              copied: t("Copié", "تم النسخ"),
+              close: t("Fermer", "إغلاق"),
+              copyTable: t("Copier le tableau", "نسخ الجدول"),
+              downloadTable: t("Télécharger le tableau", "تنزيل الجدول"),
+              viewFullscreen: t("Plein écran", "ملء الشاشة"),
+              exitFullscreen: t("Quitter le plein écran", "إنهاء ملء الشاشة"),
+            }}
           >
             {linkCitations(message.text, numbers)}
           </MessageResponse>
         </MessageContent>
       )}
-      {done && messageSources(message).length > 0 && (
+      {done && citedSources(message).length > 0 && (
         <ol
           className="message-sources"
           aria-label={t("Sources de la réponse", "مصادر الإجابة")}
         >
-          {messageSources(message).map((s) => (
+          {citedSources(message).map((s) => (
             <li key={s.id}>
               <button className="citation-button" onClick={() => onRead(s)}>
                 <span className="citation-number">{numbers.get(s.id)}</span>
@@ -197,6 +217,7 @@ function Timestamp({
       {new Intl.DateTimeFormat(lang === "ar" ? "ar-TN" : "fr-TN", {
         hour: "2-digit",
         minute: "2-digit",
+        hourCycle: "h23",
       }).format(date)}
     </time>
   )

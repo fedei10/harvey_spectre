@@ -13,12 +13,12 @@ export function Suggestions({
     <div className="starter-list">
       {[
         t(
-          "Comment savoir si une loi a été modifiée ?",
-          "كيف أعرف ما إذا تم تنقيح قانون؟"
+          "Quel est le préavis pour un licenciement ?",
+          "ما هي مدة الإعلام المسبق عند الطرد من العمل؟"
         ),
         t(
-          "Où retrouver un numéro du Journal officiel ?",
-          "أين أجد عدداً من الرائد الرسمي؟"
+          "Quel capital minimum pour créer une SARL ?",
+          "ما هو رأس المال الأدنى لتأسيس شركة ذات مسؤولية محدودة؟"
         ),
       ].map((text) => (
         <button

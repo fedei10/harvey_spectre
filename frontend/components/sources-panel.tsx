@@ -2,7 +2,8 @@
 import { useEffect, useRef } from "react"
 import { ArrowUpRight, BookOpen, ExternalLink, X } from "lucide-react"
 import { useLanguage } from "@/lib/use-language"
-import type { ChatSource } from "@/lib/chat-sources"
+import { gazettePath, type ChatSource } from "@/lib/chat-sources"
+import { route } from "@/lib/language"
 
 export function SourcesPanel({
   sources,
@@ -58,7 +59,8 @@ export function SourceReader({
   source: ChatSource | null
   onClose: () => void
 }) {
-  const { t } = useLanguage()
+  const { lang, t } = useLanguage()
+  const gazette = gazettePath(source?.location, source?.pages)
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     if (source && !ref.current?.open) ref.current?.showModal()
@@ -99,6 +101,16 @@ export function SourceReader({
             {source.pages && " · p. " + source.pages}
           </p>
           {!source.url && <small dir="auto">{source.id}</small>}
+          {!source.url && gazette && (
+            <a
+              className="btn slate"
+              target="_blank"
+              href={route(lang, gazette)}
+            >
+              {t("Voir la page du JORT", "عرض صفحة الرائد الرسمي")}
+              <ExternalLink size={16} />
+            </a>
+          )}
           {source.url && (
             <a
               className="btn slate"
