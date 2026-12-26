@@ -19,6 +19,7 @@ from redis.asyncio.retry import Retry
 from redis.backoff import NoBackoff
 
 from app.ai_engineering.agent.research import GradedRetriever
+from app.infrastructure.model_server import RemoteModels
 from app.infrastructure.redis.rate_limit import RateLimiter
 
 from app.ai_engineering.legal_rag.resilience import (
@@ -29,7 +30,10 @@ from app.ai_engineering.legal_rag.resilience import (
 
 from app.ai_engineering.legal_rag.retrieval import (
     BM25LegalRetriever,
+    DenseLegalRetriever,
+    HybridLegalRetriever,
     LexicalLegalRetriever,
+    RerankingRetriever,
 )
 
 from app.infrastructure.postgres.checkpoint import (
@@ -71,9 +75,9 @@ async def lifespan(app: FastAPI):
         # Initialize the legal retriever.
 
         retriever_class = (
-            LexicalLegalRetriever
-            if elasticsearch_settings.LEGAL_RETRIEVER == "lexical"
-            else BM25LegalRetriever
+            BM25LegalRetriever
+            if elasticsearch_settings.LEGAL_RETRIEVER == "bm25"
+            else LexicalLegalRetriever
         )
 
         retriever = retriever_class(
@@ -82,6 +86,13 @@ async def lifespan(app: FastAPI):
                 elasticsearch_settings.ELASTICSEARCH_INDEX
             ),
         )
+
+        if elasticsearch_settings.LEGAL_RETRIEVER == "hybrid":
+            models = RemoteModels(elasticsearch_settings.MODEL_SERVER_URL, elasticsearch_settings.MODEL_SERVER_TIMEOUT)
+            dense = DenseLegalRetriever(elasticsearch_client, elasticsearch_settings.LEGAL_VECTOR_INDEX, models)
+            retriever = HybridLegalRetriever(retriever, CircuitBreakerRetriever(dense, threshold=3))
+            if elasticsearch_settings.LEGAL_RERANK:
+                retriever = RerankingRetriever(retriever, models)
 
         # Phase XI: fail fast when Elasticsearch is down, measure, then cache.
         retriever = InstrumentedRetriever(CircuitBreakerRetriever(retriever))

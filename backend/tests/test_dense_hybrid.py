@@ -3,11 +3,13 @@ import tempfile
 from pathlib import Path
 from unittest.mock import AsyncMock
 
+import httpx
 import numpy as np
 import pytest
 
 from app.schemas.legal_search import LegalSearchHit
 from app.infrastructure.embeddings import CachedEmbedder
+from app.infrastructure.model_server import RemoteModels
 from app.ai_engineering.legal_rag import dense, fusion
 from app.ai_engineering.legal_rag.retrieval import DenseLegalRetriever, HybridLegalRetriever, RerankingRetriever
 
@@ -92,8 +94,35 @@ async def test_hybrid_runs_both_and_prefers_lexical_for_references():
     semantic = Fixed([hit("meaning", parent="M"), hit("law", parent="L")])
     retriever = HybridLegalRetriever(lexical, semantic, depth=20)
     assert [h.chunk_id for h in await retriever.search("loi n° 99-71", top_k=2)] == ["law", "x"]
+    assert (lexical.calls, semantic.calls) == ([2], [])  # a reference never pays for vectors
     assert [h.chunk_id for h in await retriever.search("droits du locataire", top_k=2)] == ["law", "meaning"]
-    assert lexical.calls == semantic.calls == [20, 20]
+    assert (lexical.calls, semantic.calls) == ([2, 20], [20])
+
+
+class Broken:
+    async def search(self, query, top_k=5):
+        raise ConnectionError
+
+    def score(self, query, texts):
+        raise ConnectionError
+
+
+@pytest.mark.asyncio
+async def test_missing_models_fall_back_to_lexical_but_lexical_errors_surface():
+    lexical = Fixed([hit("a"), hit("b", parent="B")])
+    hybrid = HybridLegalRetriever(lexical, Broken())
+    assert [h.chunk_id for h in await hybrid.search("droits du locataire", top_k=2)] == ["a", "b"]
+    reranked = RerankingRetriever(hybrid, Broken())
+    assert [h.chunk_id for h in await reranked.search("droits du locataire", top_k=1)] == ["a"]
+    with pytest.raises(ConnectionError):
+        await HybridLegalRetriever(Broken(), lexical).search("droits du locataire")
+
+
+def test_remote_models_speak_to_the_model_server():
+    def answer(request):
+        return httpx.Response(200, json={"vector": [1.0, 0.0]} if request.url.path == "/embed" else {"scores": [0.5]})
+    models = RemoteModels("http://models", transport=httpx.MockTransport(answer))
+    assert models.embed_query("q") == [1.0, 0.0] and models.score("q", ["t"]) == [0.5]
 
 
 class LengthReranker:

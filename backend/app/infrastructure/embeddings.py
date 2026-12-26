@@ -14,6 +14,8 @@ from typing import Protocol
 
 import numpy as np
 
+from app.core.data_config import DatasetSettings
+
 
 class Embedder(Protocol):
     name: str
@@ -44,6 +46,12 @@ PRESETS = {
 }
 
 
+def local_model(name: str) -> str:
+    """The copy on the project disk when there is one, else the Hugging Face name."""
+    path = DatasetSettings().LEGAL_DATASET_PATH.parent / "experiments/v8-models" / name.rsplit("/", 1)[-1]
+    return str(path) if (path / "config.json").exists() else name
+
+
 class SentenceTransformerEmbedder:
     def __init__(self, preset: ModelPreset, device: str | None = None, batch_size: int = 16, max_tokens: int | None = None):
         from sentence_transformers import SentenceTransformer  # optional dependency: requirements-ml.txt
@@ -52,8 +60,8 @@ class SentenceTransformerEmbedder:
         self.name = preset.model
         self.dimensions = preset.dimensions
         self.batch_size = batch_size
-        kwargs = {"model_kwargs": {"torch_dtype": "float16"}} if device == "cuda" else {}
-        self.model = SentenceTransformer(preset.model, device=device, **kwargs)
+        kwargs = {"model_kwargs": {"dtype": "float16"}} if device == "cuda" else {}
+        self.model = SentenceTransformer(local_model(preset.model), device=device, **kwargs)
         # V04: long legal articles are truncated by the tokenizer, not by characters.
         self.model.max_seq_length = min(max_tokens or preset.max_tokens, preset.max_tokens)
 
@@ -139,5 +147,5 @@ def create_embedder(spec: str, device: str | None = None, cache: Path | None = N
         import os
         embedder: Embedder = OpenAICompatibleEmbedder(model, int(dims), base_url, os.environ.get("EMBEDDINGS_API_KEY", "unused"))
     else:
-        embedder = SentenceTransformerEmbedder(PRESETS[spec], device=device, batch_size=batch_size)
+        embedder = SentenceTransformerEmbedder(PRESETS[spec], device=device, batch_size=batch_size, max_tokens=512)
     return CachedEmbedder(embedder, cache) if cache else embedder

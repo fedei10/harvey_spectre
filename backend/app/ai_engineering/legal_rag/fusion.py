@@ -58,10 +58,8 @@ def deduplicate(hits: Sequence[LegalSearchHit]) -> list[LegalSearchHit]:
     return kept
 
 
-def adaptive_weights(has_reference: bool) -> tuple[float, float]:
-    """H05: (lexical, dense). Exact references are a lexical job; descriptive
-    questions lean on meaning. Starting points, to be tuned on the dev split."""
-    return (0.8, 0.2) if has_reference else (0.5, 0.5)
+# H05: (lexical, dense) for questions that cite no text; references skip dense.
+DENSE_WEIGHTS = (0.5, 0.5)
 
 
 def _tokens(hit: LegalSearchHit) -> set[str]:

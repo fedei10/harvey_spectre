@@ -1,6 +1,8 @@
 """Dense retrieval tooling (roadmap V01, V06, V07, V13, V14).
 
   add-mapping   add the `embedding` dense_vector field to an index (new fields only)
+  build-index   copy the laws of --index into the vector index --out, with their vectors;
+                resumable and incremental (vectors are cached, current passages skipped)
   embed         resumable: embeds indexed legal chunks that lack this model's vector
   benchmark     compare embedding models on the benchmark's candidate pool, offline of kNN
   benchmark-rerankers  compare cross-encoders reranking the lexical top-N (quality + latency)
@@ -21,15 +23,22 @@ import time
 from pathlib import Path
 
 import numpy as np
+from elasticsearch.helpers import async_bulk
 
 from app.core.data_config import DatasetSettings, ElasticsearchSettings
 from app.infrastructure.elasticsearch.client import create_elasticsearch_client
 from app.infrastructure.embeddings import PRESETS, create_embedder
-from app.ai_engineering.legal_rag.dense import embedding_text, vector_mapping
+from app.ai_engineering.legal_rag.dense import LEGAL_FILTER, embedding_text, vector_mapping
+from app.ai_engineering.legal_rag.lexical import STATUTES
+from app.infrastructure.elasticsearch.search import SOURCE_FIELDS
 from app.ai_engineering.legal_rag.evaluation_metrics import evaluate_ranking
 
-CACHE_DIR = DatasetSettings().LEGAL_DATASET_PATH.parent / ".embeddings"
+CACHE_DIR = DatasetSettings().EMBEDDING_CACHE_DIR or DatasetSettings().LEGAL_DATASET_PATH.parent / ".embeddings"
 EVALUATION = Path("evaluation/retrieval")
+VECTOR_SOURCE = [*SOURCE_FIELDS, "collection", "content_hash"]
+VECTOR_FIELDS = {name: {"type": "keyword"} for name in (
+    "chunk_id", "parent_id", "collection", "document_type", "law_number", "article_number", "content_hash",
+)} | {"publication_year": {"type": "integer"}}
 
 
 def embedder_for(model: str, device: str | None, batch_size: int = 16):
@@ -86,6 +95,65 @@ async def embed(index: str, model: str, device: str | None, batch: int, limit: i
         await client.close_point_in_time(id=pit)
         await client.close()
     return {"embedded": done, "model": name}
+
+
+async def law_passages(client, index: str, page: int = 1000):
+    """Every passage of a law, decree-law or organic law, in a stable order."""
+    pit = (await client.open_point_in_time(index=index, keep_alive="30m"))["id"]
+    after = None
+    try:
+        while hits := (await client.search(
+            pit={"id": pit, "keep_alive": "30m"}, size=page, sort=[{"chunk_id": "asc"}], search_after=after,
+            query={"bool": {"filter": [LEGAL_FILTER, {"terms": {"document_type": list(STATUTES)}}]}},
+            source_includes=VECTOR_SOURCE, track_total_hits=False,
+        ))["hits"]["hits"]:
+            after = hits[-1]["sort"]
+            yield [h["_source"] for h in hits]
+    finally:
+        await client.close_point_in_time(id=pit)
+
+
+def passage_text(source: dict) -> str:
+    return embedding_text(source.get("title"), source["original_text"])
+
+
+async def build_index(index: str, out: str, model: str, device: str | None, batch: int, limit: int | None) -> dict:
+    """Never writes to `index`. Vectors go to the SQLite cache first, so a stopped
+    run resumes and a new corpus version only embeds the texts that changed."""
+    embedder = embedder_for(model, device, batch)
+    client = create_elasticsearch_client().options(request_timeout=120)
+    done, wrote, started, seen = 0, 0, time.perf_counter(), set()
+    try:
+        if not await client.indices.exists(index=out):
+            await client.indices.create(index=out, settings={"number_of_shards": 1, "number_of_replicas": 0}, mappings={
+                "dynamic": False, "_source": {"excludes": ["embedding"]},
+                "_meta": {"model": embedder.name, "source": index},
+                "properties": VECTOR_FIELDS | vector_mapping(dimensions(model)),
+            })
+        meta = (await client.indices.get_mapping(index=out))[out]["mappings"].get("_meta", {})
+        if meta.get("model") != embedder.name:
+            raise SystemExit(f"{out} holds vectors of {meta.get('model')}: build a new version")
+        async for sources in law_passages(client, index):
+            ids = [s["chunk_id"] for s in sources]
+            seen.update(ids)
+            stored = await client.mget(index=out, ids=ids, source_includes=["content_hash"])
+            current = {d["_id"]: d["_source"].get("content_hash") for d in stored["docs"] if d.get("found")}
+            todo = [s for s in sources if s["chunk_id"] not in current or current[s["chunk_id"]] != s.get("content_hash")]
+            if todo:
+                vectors = await asyncio.to_thread(embedder.embed_documents, [passage_text(s) for s in todo])
+                await async_bulk(client, (
+                    {"_index": out, "_id": s["chunk_id"], "_source": s | {"embedding": v.tolist(), "embedding_model": embedder.name}}
+                    for s, v in zip(todo, vectors)), max_retries=3, chunk_size=250)
+                wrote += len(todo)
+            done += len(sources)
+            print(f"{done:,} read, {wrote:,} written ({done / (time.perf_counter() - started):.1f}/s)", flush=True)
+            if limit and done >= limit:
+                break
+        await client.indices.refresh(index=out)
+        return {"index": out, "model": embedder.name, "read": len(seen), "written": wrote,
+                "count": (await client.count(index=out))["count"]}
+    finally:
+        await client.close()
 
 
 async def candidate_pool(index: str, depth: int) -> tuple[list, dict, dict, dict, dict]:
@@ -217,7 +285,7 @@ def train(pairs: Path, model: str, out: Path, epochs: int) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=("add-mapping", "embed", "benchmark", "benchmark-rerankers", "export-pairs", "train"))
+    parser.add_argument("command", choices=("add-mapping", "build-index", "embed", "benchmark", "benchmark-rerankers", "export-pairs", "train"))
     parser.add_argument("--index", default=ElasticsearchSettings().ELASTICSEARCH_INDEX)
     parser.add_argument("--model", default="e5-small")
     parser.add_argument("--models", default="e5-small")
@@ -228,12 +296,14 @@ def main() -> None:
     parser.add_argument("--k", type=int, default=5)
     parser.add_argument("--runs", type=Path, nargs="*", default=[])
     parser.add_argument("--pairs", type=Path, default=EVALUATION / "training/pairs.jsonl")
-    parser.add_argument("--out", type=Path, default=EVALUATION / "training/model")
+    parser.add_argument("--out", default=str(EVALUATION / "training/model"), help="model folder, or the vector index to build")
     parser.add_argument("--epochs", type=int, default=1)
     args = parser.parse_args()
 
     if args.command == "add-mapping":
         result = asyncio.run(add_mapping(args.index, args.model))
+    elif args.command == "build-index":
+        result = asyncio.run(build_index(args.index, args.out, args.model, args.device, args.batch, args.limit))
     elif args.command == "embed":
         result = asyncio.run(embed(args.index, args.model, args.device, args.batch, args.limit))
     elif args.command == "benchmark":
@@ -243,7 +313,7 @@ def main() -> None:
     elif args.command == "export-pairs":
         result = export_pairs(args.runs, args.pairs)
     else:
-        result = train(args.pairs, args.model, args.out, args.epochs)
+        result = train(args.pairs, args.model, Path(args.out), args.epochs)
     print(json.dumps(result, indent=2, ensure_ascii=False))
 
 

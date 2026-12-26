@@ -1,5 +1,6 @@
 import asyncio
 import inspect
+import logging
 
 
 from elasticsearch import AsyncElasticsearch
@@ -14,7 +15,7 @@ from app.infrastructure.elasticsearch.search import (
 from app.ai_engineering.legal_rag.dense import knn_clause
 
 from app.ai_engineering.legal_rag.fusion import (
-    adaptive_weights,
+    DENSE_WEIGHTS,
     deduplicate,
     maximal_marginal_relevance,
     reciprocal_rank_fusion,
@@ -27,6 +28,9 @@ from app.ai_engineering.legal_rag.lexical import (
     build_lexical_query,
     diversify,
 )
+
+
+logger = logging.getLogger("legal_rag.retrieval")
 
 
 class BM25LegalRetriever:
@@ -121,7 +125,9 @@ class HybridLegalRetriever:
     deduplicated (H04), weighted by query type (H05), diversified (H06/H07)."""
 
     def __init__(self, lexical, dense, depth: int = 50, fusion: str = "rrf",
-                 max_per_parent: int | None = 2, mmr: bool = False):
+                 max_per_parent: int | None = 2, mmr: bool = False,
+                 weights: tuple[float, float] = DENSE_WEIGHTS):
+        self.weights = weights
         self.lexical = lexical
         self.dense = dense
         self.depth = depth
@@ -130,14 +136,22 @@ class HybridLegalRetriever:
         self.mmr = mmr
 
     async def search(self, query: str, top_k: int = 5, filters: list[dict] | None = None) -> list[LegalSearchHit]:
-        analysis = analyze_query(query)
-        has_reference = bool(analysis.law_numbers or analysis.articles)
         extra = {"filters": filters} if filters else {}
+        analysis = analyze_query(query)
+        if analysis.law_numbers or analysis.articles:
+            # An exact reference is a lexical job: same results as without vectors.
+            return await self.lexical.search(query, top_k=top_k, **extra)
         lexical_hits, dense_hits = await asyncio.gather(
             self.lexical.search(query, top_k=self.depth, **extra),
             self.dense.search(query, top_k=self.depth, **extra),
+            return_exceptions=True,
         )
-        weights = adaptive_weights(has_reference)
+        if isinstance(lexical_hits, BaseException):
+            raise lexical_hits
+        if isinstance(dense_hits, BaseException):
+            logger.warning("dense search skipped error=%s", type(dense_hits).__name__)
+            return await self.lexical.search(query, top_k=top_k, **extra)
+        weights = self.weights
         if self.fusion == "weighted":
             fused = weighted_score_fusion([lexical_hits, dense_hits], weights)
         else:
@@ -172,7 +186,11 @@ class RerankingRetriever:
         if not candidates:
             return []
         texts = [f"{h.title or ''}\n{h.original_text}" for h in candidates]
-        scores = await asyncio.to_thread(self.reranker.score, query, texts)
+        try:
+            scores = await asyncio.to_thread(self.reranker.score, query, texts)
+        except Exception as error:
+            logger.warning("reranking skipped error=%s", type(error).__name__)
+            return candidates[:top_k]
         ranked = sorted(
             (h.model_copy(update={"score": float(s)}) for h, s in zip(candidates, scores)),
             key=lambda h: -h.score,
