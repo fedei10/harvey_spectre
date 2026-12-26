@@ -29,6 +29,8 @@ services:
       - ELASTICSEARCH_URL=http://elasticsearch:9200
       - FREELLMAPI_BASE_URL=http://host.docker.internal:3001/v1
       - AUTH_ORIGIN=http://frontend:3000
+      - LOKI_URL=http://host.docker.internal:3100
+      - PROMETHEUS_URL=http://host.docker.internal:9090
       - PYTHONUNBUFFERED=1
 
     # Lets the backend reach services running on the host (e.g. FreeLLMAPI).

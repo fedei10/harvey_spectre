@@ -12,6 +12,10 @@ def optional_conversation_store(request: Request):
     return getattr(request.app.state, "conversations", None)
 
 
+def optional_turn_store(request: Request):
+    return getattr(request.app.state, "admin", None)
+
+
 def optional_signal_store(request: Request):
     return getattr(request.app.state, "signals", None)
 

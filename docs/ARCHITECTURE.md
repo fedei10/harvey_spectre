@@ -168,6 +168,22 @@ All of these use the existing SSE frames. Steps the graph runs itself (`plan_res
 
 Checkpoint state gained two optional keys, `mode` and `document`.
 
+### Admin area
+
+`/[lang]/admin` is for accounts whose Clerk `publicMetadata` is `{"role": "admin"}`. Set it in the Clerk dashboard (Users → the account → Metadata → Public). Each page calls `requireAdmin` from `frontend/lib/admin.ts`, and every `/v1/admin/*` route depends on the backend `require_admin`. The area is read-only.
+
+| Page | Source |
+| --- | --- |
+| Overview | `chat_conversations`, `chat_feedback`, `chat_gap_signals`, `chat_turns`; tool calls from Loki |
+| Logs, request detail | Loki, last 24 hours. The backend builds the queries from a fixed list of views and a validated UUID |
+| Feedback, gaps | PostgreSQL, with CSV export through `/api/admin/export` |
+| Users | Clerk accounts and conversation counts |
+| System | Live checks of Elasticsearch, PostgreSQL, Redis, the model catalog and Prometheus |
+
+`services/turns.py` watches the chat stream and saves one `chat_turns` row per answer: outcome, mode, timings, and tool and claim counts. The row holds no text, user or conversation id. Rows start when this version is first deployed.
+
+`LOKI_URL` and `PROMETHEUS_URL` point to the monitoring stack. When it is stopped, the log pages say so and the other pages keep working.
+
 ### PDF library
 
 `/bibliotheque` searches the official PDFs on the external disk: JORT issues (`jort-pdfs/`, with their Markdown text), the statutes printed in them, and the circulars and notes of `tunisian_legal_corpus/`. The index is one SQLite FTS5 file, `dataset2/derived/library/library.sqlite`. Pages and PDFs are public, like the publications themselves; the service is read-only and returns only files the index names.

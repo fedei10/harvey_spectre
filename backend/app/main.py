@@ -5,7 +5,7 @@ from fastapi import FastAPI
 
 from app.infrastructure.telemetry import RequestTelemetry, RetrievalTelemetry, tracing
 from app.api import system
-from app.api.v1 import chatbot, health
+from app.api.v1 import admin, chatbot, health
 
 from app.core.config import settings
 from app.core.data_config import ElasticsearchSettings
@@ -41,6 +41,7 @@ from app.infrastructure.elasticsearch.client import (
 )
 from app.infrastructure.postgres.conversations import ConversationStore
 from app.infrastructure.postgres.feedback import FeedbackStore
+from app.infrastructure.postgres.admin import AdminStore
 from app.infrastructure.postgres.signals import SignalStore
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
@@ -109,6 +110,7 @@ async def lifespan(app: FastAPI):
             app.state.feedback = None
             app.state.conversations = None
             app.state.signals = None
+            app.state.admin = None
             if isinstance(saver, AsyncPostgresSaver):
                 app.state.feedback = FeedbackStore(saver.conn)
                 await app.state.feedback.setup()
@@ -116,6 +118,8 @@ async def lifespan(app: FastAPI):
                 await app.state.conversations.setup()
                 app.state.signals = SignalStore(saver.conn)
                 await app.state.signals.setup()
+                app.state.admin = AdminStore(saver.conn)
+                await app.state.admin.setup()
 
             app.state.graph = build_graph(
                 checkpointer=saver,
@@ -148,6 +152,12 @@ app.include_router(
     health.router,
     prefix="/v1",
     tags=["Health"],
+)
+
+app.include_router(
+    admin.router,
+    prefix="/v1",
+    tags=["Admin"],
 )
 
 app.include_router(system.router)

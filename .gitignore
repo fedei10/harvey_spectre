@@ -43,6 +43,7 @@ Thumbs.db
 # Local logs.
 *.log
 logs/
+!frontend/app/**/admin/logs/
 
 # Frontend dependencies, build output, and caches.
 node_modules/

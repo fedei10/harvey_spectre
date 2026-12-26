@@ -42,6 +42,9 @@ class Settings(DatasetSettings, ElasticsearchSettings):
     # than a tool-calling step because the prompt carries all the evidence.
     FINAL_ANSWER_TIMEOUT: float = 60.0
     WEB_SEARCH_TIMEOUT: float = 10.0
+    # Local monitoring (observability/), read by the admin area.
+    LOKI_URL: str = "http://127.0.0.1:3100"
+    PROMETHEUS_URL: str = "http://127.0.0.1:9090"
     # Phase XI: chat requests per user per minute (0 disables the limit).
     CHAT_RATE_LIMIT_PER_MINUTE: int = 20
 

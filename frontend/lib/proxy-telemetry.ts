@@ -1,5 +1,5 @@
 export async function observeProxy(
-  route: "/api/chat" | "/api/models" | "/api/documents",
+  route: "/api/chat" | "/api/models" | "/api/documents" | "/api/admin/export",
   handler: (requestId: string) => Promise<Response>
 ) {
   const requestId = crypto.randomUUID()

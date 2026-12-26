@@ -15,6 +15,7 @@ from app.api.dependencies import (
     get_graph,
     optional_conversation_store,
     optional_signal_store,
+    optional_turn_store,
 )
 from app.core.config import settings
 from app.schemas.chat import (
@@ -34,6 +35,7 @@ from app.services.chat import (
     stream_chat,
 )
 from app.services.chat_errors import chat_error
+from app.services.turns import recorded
 from app.services.documents import MAX_FILE_BYTES, UnreadableDocument, extract_text
 from app.infrastructure.providers.freellm_api import get_available_models
 
@@ -86,7 +88,8 @@ async def chat_endpoint(
 
 @router.post("/chat/stream", dependencies=[Depends(chat_rate_limit)])
 async def chat_stream_endpoint(
-    chat_request: ChatRequest, graph: Graph, user: User, store: MaybeConversations, signals: Signals
+    chat_request: ChatRequest, graph: Graph, user: User, store: MaybeConversations, signals: Signals,
+    turns: Annotated[Any, Depends(optional_turn_store)],
 ):
     """Stream backend-owned SSE events, preserving conversation memory."""
     key = settings.FREELLMAPI_API_KEY
@@ -95,10 +98,11 @@ async def chat_stream_endpoint(
     conversation_id = chat_request.conversation_id or str(uuid4())
     await _record(store, user["id"], conversation_id, chat_request.message)
     return StreamingResponse(
-        stream_chat(graph, chat_request.message, conversation_id,
+        recorded(stream_chat(graph, chat_request.message, conversation_id,
             chat_request.model, user_id=user["id"],
             regenerate=chat_request.regenerate,
             mode=chat_request.mode, document=chat_request.document, gap_store=signals),
+            turns, mode=chat_request.mode, document=bool(chat_request.document)),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache, no-transform",
