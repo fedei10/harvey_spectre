@@ -18,6 +18,13 @@ class DatasetSettings(FileSettings):
     LEGAL_INDEX_BATCH_SIZE: int = 500
 
 
+class LibrarySettings(FileSettings):
+    # Written by scripts/build_library.py.
+    LIBRARY_DATABASE: Path = BASE_DIR.parent / "dataset2/derived/library/library.sqlite"
+    LIBRARY_JORT_DIR: Path = BASE_DIR / "../../../jort-pdfs"
+    LIBRARY_CORPUS_DIR: Path = BASE_DIR.parent / "tunisian_legal_corpus"
+
+
 class ElasticsearchSettings(FileSettings):
     ELASTICSEARCH_URL: str = "http://localhost:9200"
     ELASTICSEARCH_REQUEST_TIMEOUT: float = 10.0

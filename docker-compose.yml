@@ -28,6 +28,7 @@ services:
       # Inside the compose network "localhost" is the container itself.
       - ELASTICSEARCH_URL=http://elasticsearch:9200
       - FREELLMAPI_BASE_URL=http://host.docker.internal:3001/v1
+      - AUTH_ORIGIN=http://frontend:3000
       - PYTHONUNBUFFERED=1
 
     # Lets the backend reach services running on the host (e.g. FreeLLMAPI).
@@ -73,6 +74,12 @@ services:
     environment:
       # Server-side proxy target; overrides BACKEND_URL in .env.local.
       - BACKEND_URL=http://backend:8000
+      # The PDF library runs on the host, beside the PDFs: Docker Desktop
+      # cannot mount the external disk. Start it with scripts/serve_library.py.
+      - LIBRARY_URL=http://host.docker.internal:8010
+
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
     ports:
       - "127.0.0.1:3000:3000"

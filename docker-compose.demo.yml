@@ -1,0 +1,6 @@
+# Production build of the frontend: no development overlay, faster pages.
+#   docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d frontend
+# Back to development: docker compose up -d frontend
+services:
+  frontend:
+    command: sh -c "npm run build && npm start"
