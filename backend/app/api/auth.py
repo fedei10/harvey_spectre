@@ -12,10 +12,16 @@ async def current_user(request: Request) -> dict:
         raise HTTPException(401, "Login required.")
     try:
         async with httpx.AsyncClient(timeout=5, trust_env=False) as client:
-            response = await client.get(
-                settings.AUTH_ORIGIN.rstrip("/") + "/api/auth/session",
-                headers={"Authorization": authorization},
-            )
+            for last in (False, True):  # one slow Clerk call must not fail the chat
+                try:
+                    response = await client.get(
+                        settings.AUTH_ORIGIN.rstrip("/") + "/api/auth/session",
+                        headers={"Authorization": authorization},
+                    )
+                    break
+                except httpx.TransportError:
+                    if last:
+                        raise
         if response.status_code == 401:
             raise HTTPException(401, "Login required.")
         response.raise_for_status()

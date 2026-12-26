@@ -10,6 +10,8 @@ from urllib.parse import urljoin, urlsplit, urlunsplit
 import httpx
 
 MAX_BYTES = 2_000_000
+MAX_PDF_BYTES = 15_000_000
+MAX_PDF_PAGES = 200
 MAX_REDIRECTS = 3
 TEXT_TYPES = {"text/html", "application/xhtml+xml", "text/plain"}
 
@@ -90,6 +92,17 @@ def extract_text(body: str, content_type: str) -> tuple[str, str]:
     return " ".join(parser.title.split()), _clean("".join(parser.parts))
 
 
+def extract_pdf(body: bytes) -> tuple[str, str]:
+    import pymupdf
+
+    try:
+        with pymupdf.open(stream=body, filetype="pdf") as document:
+            pages = [document[i].get_text() for i in range(min(len(document), MAX_PDF_PAGES))]
+            return (document.metadata or {}).get("title") or "", _clean("\n".join(pages))
+    except Exception as exc:  # malformed files raise several unrelated types
+        raise WebPageError("The PDF could not be read.") from exc
+
+
 def _decode(body: bytes, charset: str | None) -> str:
     try:
         return body.decode(charset or "utf-8", errors="replace")
@@ -158,7 +171,7 @@ class SafeWebPageFetcher:
                     urlunsplit((parts.scheme, literal + port, parts.path or "/", parts.query, "")),
                     headers={
                         "Host": host + port,
-                        "Accept": "text/html,application/xhtml+xml,text/plain;q=0.9",
+                        "Accept": "text/html,application/xhtml+xml,application/pdf,text/plain;q=0.9",
                         "User-Agent": "Mozilla/5.0 (compatible; legal-research-assistant)",
                     },
                     extensions={"sni_hostname": host} if parts.scheme == "https" else {},
@@ -176,15 +189,29 @@ class SafeWebPageFetcher:
                     content_type = (
                         response.headers.get("content-type", "").split(";")[0].strip().lower()
                     )
-                    if content_type not in TEXT_TYPES:
+                    is_pdf = content_type == "application/pdf"
+                    # Some official sites send PDFs as a generic download.
+                    unknown = content_type == "application/octet-stream"
+                    if not (is_pdf or unknown) and content_type not in TEXT_TYPES:
                         raise WebPageError(
                             f"Unsupported content type: {content_type or 'unknown'}."
                         )
                     body = bytearray()
                     async for chunk in response.aiter_bytes():
                         body += chunk
-                        if len(body) >= MAX_BYTES:
+                        if unknown and len(body) >= 5:
+                            if not body.startswith(b"%PDF-"):
+                                raise WebPageError(f"Unsupported content type: {content_type}.")
+                            is_pdf, unknown = True, False
+                        if len(body) >= (MAX_PDF_BYTES if is_pdf else MAX_BYTES):
+                            if is_pdf:  # a cut PDF cannot be parsed
+                                raise WebPageError("The PDF is too large.")
                             break
+                    if unknown:
+                        raise WebPageError(f"Unsupported content type: {content_type}.")
+                    if is_pdf:
+                        title, content = await asyncio.to_thread(extract_pdf, bytes(body))
+                        return WebPage(url=url, title=title, text=content)
                     text = _decode(bytes(body[:MAX_BYTES]), response.charset_encoding)
                 finally:
                     await response.aclose()

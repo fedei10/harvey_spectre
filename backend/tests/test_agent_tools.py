@@ -60,7 +60,8 @@ class LegalDocumentToolTests(unittest.IsolatedAsyncioTestCase):
         output = json.loads(await tool.ainvoke({"law_number": " 99-71 ", "article_number": "1"}))
         filters = client.search.await_args.kwargs["query"]["bool"]["filter"]
         self.assertIn({"term": {"law_number": "99-71"}}, filters)
-        self.assertIn({"term": {"article_number": "1"}}, filters)
+        self.assertIn({"terms": {"article_number": ["1", "premier", "Premier", "1er", "PREMIER"]}},
+                      filters[1]["bool"]["should"])
         self.assertIn({"term": {"collection": "legal"}}, filters)
         self.assertEqual(output["status"], "ok")
         self.assertEqual(output["evidence"][0]["citation_id"], "c1")
@@ -71,21 +72,20 @@ class LegalDocumentToolTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(Exception, msg=str(args)):
                 await tool.ainvoke(args)
 
-    async def test_read_returns_neighbors_in_order(self):
+    async def test_read_returns_the_articles_around_the_anchor(self):
+        # Every article is part 1 of itself: only the line in the id gives the order.
+        ids = [f"p1:article:L{line}:1" for line in (5, 40, 100, 200)]
         client = AsyncMock()
         client.search.side_effect = [
-            es_response({"parent_id": "p1", "chunk_index": 4}),
-            es_response(source("c0"), source("c1"), source("c2")),
+            es_response({"parent_id": "p1"}),
+            {"hits": {"hits": [{"_id": i, "_source": {"chunk_index": 1}} for i in sorted(ids)]}},
+            es_response(source(ids[3]), source(ids[1]), source(ids[2])),
         ]
         tool = create_read_legal_document_tool(client, "legal")
-        output = json.loads(await tool.ainvoke({"citation_id": "c1", "before": 1, "after": 1}))
-        neighbors = client.search.await_args_list[1].kwargs
-        self.assertIn(
-            {"range": {"chunk_index": {"gte": 3, "lte": 5}}},
-            neighbors["query"]["bool"]["filter"],
-        )
-        self.assertEqual(neighbors["sort"], [{"chunk_index": "asc"}])
-        self.assertEqual([e["citation_id"] for e in output["evidence"]], ["c0", "c1", "c2"])
+        output = json.loads(await tool.ainvoke({"citation_id": ids[2], "before": 1, "after": 1}))
+        self.assertEqual([e["citation_id"] for e in output["evidence"]], ids[1:])
+        wanted = client.search.await_args_list[2].kwargs["query"]["bool"]["filter"][0]
+        self.assertEqual(wanted, {"terms": {"chunk_id": ids[1:]}})
 
     async def test_read_unknown_citation_has_no_matches(self):
         client = AsyncMock()
@@ -176,11 +176,11 @@ class WebPageTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_rejects_binary_content(self):
         def handler(request):
-            return httpx.Response(200, headers={"content-type": "application/pdf"}, content=b"%PDF")
+            return httpx.Response(200, headers={"content-type": "application/zip"}, content=b"%PDF")
 
         tool = create_fetch_web_page_tool(fetcher(handler))
         output = json.loads(await tool.ainvoke({"url": "https://legislation.tn/x.pdf"}))
-        self.assertIn("application/pdf", output["reason"])
+        self.assertIn("application/zip", output["reason"])
 
     def test_plain_text_is_cleaned(self):
         self.assertEqual(extract_text("  a  b \n\n c ", "text/plain"), ("", "a b\nc"))

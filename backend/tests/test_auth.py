@@ -51,6 +51,23 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
                 await current_user(Request("Bearer token"))
         self.assertEqual(error.exception.status_code, 403)
 
+    async def test_one_slow_session_check_is_retried(self):
+        response = httpx.Response(
+            200, json={"user": {"id": "user-1", "role": "user"}},
+            request=httpx.Request("GET", "http://frontend/api/auth/session"),
+        )
+        for results, status in (([httpx.ReadTimeout("slow"), response], None), ([httpx.ReadTimeout("slow")] * 2, 503)):
+            context = AsyncMock()
+            context.__aenter__.return_value.get.side_effect = results
+            context.__aexit__.return_value = False
+            with patch("app.api.auth.httpx.AsyncClient", return_value=context):
+                if status is None:
+                    self.assertEqual((await current_user(Request("Bearer token")))["id"], "user-1")
+                else:
+                    with self.assertRaises(HTTPException) as error:
+                        await current_user(Request("Bearer token"))
+                    self.assertEqual(error.exception.status_code, status)
+
     async def test_admin_requirement(self):
         await require_admin({"id": "admin", "role": "admin"})
         with self.assertRaises(HTTPException) as error:

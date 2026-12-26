@@ -28,7 +28,9 @@ def create_chat_tools(
         timeout=settings.WEB_SEARCH_TIMEOUT,
     )
     return [
-        create_legal_search_tool(retriever=retriever),
+        create_legal_search_tool(
+            retriever=retriever, client=elasticsearch_client, index_name=index_name
+        ),
         create_lookup_legal_reference_tool(elasticsearch_client, index_name),
         create_read_legal_document_tool(elasticsearch_client, index_name),
         create_web_search_tool(client=web_search_client),
