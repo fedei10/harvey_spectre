@@ -5,7 +5,7 @@ from fastapi import FastAPI
 
 from app.infrastructure.telemetry import RequestTelemetry, RetrievalTelemetry, tracing
 from app.api import system
-from app.api.v1 import admin, chatbot, health
+from app.api.v1 import admin, chatbot, health, profile
 
 from app.core.config import settings
 from app.core.data_config import ElasticsearchSettings
@@ -42,6 +42,7 @@ from app.infrastructure.elasticsearch.client import (
 from app.infrastructure.postgres.conversations import ConversationStore
 from app.infrastructure.postgres.feedback import FeedbackStore
 from app.infrastructure.postgres.admin import AdminStore
+from app.infrastructure.postgres.profiles import ProfileStore
 from app.infrastructure.postgres.signals import SignalStore
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
@@ -111,6 +112,7 @@ async def lifespan(app: FastAPI):
             app.state.conversations = None
             app.state.signals = None
             app.state.admin = None
+            app.state.profiles = None
             if isinstance(saver, AsyncPostgresSaver):
                 app.state.feedback = FeedbackStore(saver.conn)
                 await app.state.feedback.setup()
@@ -120,6 +122,8 @@ async def lifespan(app: FastAPI):
                 await app.state.signals.setup()
                 app.state.admin = AdminStore(saver.conn)
                 await app.state.admin.setup()
+                app.state.profiles = ProfileStore(saver.conn)
+                await app.state.profiles.setup()
 
             app.state.graph = build_graph(
                 checkpointer=saver,
@@ -160,5 +164,6 @@ app.include_router(
     tags=["Admin"],
 )
 
+app.include_router(profile.router, prefix="/v1", tags=["Profile"])
 app.include_router(system.router)
 app.add_middleware(RequestTelemetry)

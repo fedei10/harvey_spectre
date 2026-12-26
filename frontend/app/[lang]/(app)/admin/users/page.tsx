@@ -4,6 +4,7 @@ import { Search as SearchIcon } from "lucide-react"
 import { Head, Unavailable } from "@/components/admin/parts"
 import { adminData, formats, requireAdmin, type Search } from "@/lib/admin"
 import { route, type PageParams } from "@/lib/language"
+import { PROFILES } from "@/lib/profile"
 
 type Activity = { user_id: string; conversations: number; last_seen: string }
 const LIMIT = 50
@@ -51,6 +52,7 @@ export default async function AdminUsers({ params, searchParams }: PageParams & 
               <tr>
                 <th scope="col">{t("Compte", "الحساب")}</th>
                 <th scope="col">{t("Rôle", "الدور")}</th>
+                <th scope="col">{t("Profil", "الصفة")}</th>
                 <th scope="col" className="num">{t("Discussions", "المحادثات")}</th>
                 <th scope="col">{t("Dernière activité", "آخر نشاط")}</th>
                 <th scope="col">{t("Inscription", "التسجيل")}</th>
@@ -59,6 +61,7 @@ export default async function AdminUsers({ params, searchParams }: PageParams & 
             <tbody>
               {list.data.map((user) => {
                 const row = seen.get(user.id)
+                const profile = PROFILES.find(([value]) => value === user.publicMetadata.profile)
                 const email = user.primaryEmailAddress?.emailAddress
                 return (
                   <tr key={user.id}>
@@ -67,6 +70,7 @@ export default async function AdminUsers({ params, searchParams }: PageParams & 
                       {email && (user.fullName || user.username) && <bdi className="admin-soft">{email}</bdi>}
                     </th>
                     <td>{user.publicMetadata.role === "admin" ? t("Administrateur", "مدير") : t("Utilisateur", "مستخدم")}</td>
+                    <td>{profile ? t(profile[1], profile[2]) : "—"}</td>
                     <td className="num">{activity ? number(row?.conversations ?? 0) : "—"}</td>
                     <td className="nowrap">{row ? when(row.last_seen) : "—"}</td>
                     <td className="nowrap">{day(user.createdAt)}</td>

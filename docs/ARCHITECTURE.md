@@ -166,6 +166,10 @@ All of these use the existing SSE frames. Steps the graph runs itself (`plan_res
 | Document review | `services/documents.py`, `POST /v1/documents` | PDF, DOCX or text, 5 MB, 60 pages, first 30,000 characters, no OCR. The file is not stored. Its text is sent to the model providers and kept in the conversation's checkpoint (`document`) until the conversation is deleted. |
 | Letters | `agent/tools/letter.py` | Tool `prepare_letter`. Editing, approval and download happen in the browser. Nothing is sent. |
 
+### Onboarding
+
+`/{lang}/chat` sends a signed-in user without `publicMetadata.profile` to `/{lang}/onboarding`. The page's server action saves the answers through `PUT /v1/profile` in the Postgres table `user_profiles` (keyed by Clerk user ID), then copies `profile` to Clerk public metadata. Postgres is the record. The Clerk copy marks onboarding as done and fills the admin user list. The answers do not reach the agent.
+
 Checkpoint state gained two optional keys, `mode` and `document`.
 
 ### Admin area

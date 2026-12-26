@@ -25,7 +25,8 @@ export function SiteHeader() {
   if (/^(chat|admin)(\/|$)/.test(page)) return null
   const alternate = lang === "ar" ? "fr" : "ar"
   // Keep Clerk's multi-step flows in their current locale until completion.
-  const authPage = /^sign-(in|up)(\/|$)/.test(page)
+  // Onboarding is the last step of signing up, so it gets the same bare header.
+  const authPage = /^(sign-(in|up)|onboarding)(\/|$)/.test(page)
   const sections = [
     ["#qui-est-9anounji", t("À propos", "عن قانونجي")],
     ["bibliotheque", t("Bibliothèque", "المكتبة")],

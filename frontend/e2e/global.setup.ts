@@ -13,6 +13,8 @@ setup("configure Clerk testing", async () => {
 })
 
 setup("authenticate test user", async ({ page }) => {
+  // The dev server compiles each of these pages on first visit.
+  setup.setTimeout(120_000)
   const emailAddress =
     process.env.E2E_CLERK_USER_EMAIL ?? "harvey-e2e+clerk_test@example.com"
   const secretKey = process.env.CLERK_SECRET_KEY
@@ -25,16 +27,30 @@ setup("authenticate test user", async ({ page }) => {
     emailAddress: [emailAddress],
     limit: 1,
   })
-  if (existing.data.length === 0) {
-    await clerkClient.users.createUser({
+  const user =
+    existing.data[0] ??
+    (await clerkClient.users.createUser({
       emailAddress: [emailAddress],
       password: `E2e!${randomBytes(24).toString("base64url")}`,
-    })
-  }
+    }))
+  // Every run starts as a new account, so onboarding is exercised too.
+  await clerkClient.users.updateUserMetadata(user.id, {
+    publicMetadata: { profile: null },
+  })
 
   await page.goto("/login")
   await clerk.signIn({ page, emailAddress })
-  await page.goto("/fr/chat")
+  await page.goto("/fr/chat?q=Bonjour")
+  await expect(page).toHaveURL(/\/fr\/onboarding/, { timeout: 30_000 })
+  await expect(page.getByLabel("Master")).toBeHidden()
+  await page.getByLabel("Étudiant·e en droit").check()
+  await page.getByLabel("Master").check()
+  await page.getByLabel("Réviser mes cours").check()
+  await page.getByLabel("Trouver des textes et des références").check()
+  await page.getByRole("button", { name: "Commencer" }).click()
+  await expect(page).toHaveURL(/\/fr\/chat/, { timeout: 30_000 })
+  await page.goto("/fr/onboarding")
+  await expect(page).toHaveURL(/\/fr\/chat$/)
   await expect(page.getByLabel("Message à 9anounji")).toBeVisible()
   await page.context().storageState({ path: authFile })
 })

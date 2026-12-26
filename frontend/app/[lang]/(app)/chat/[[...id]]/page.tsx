@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation"
-import { auth } from "@clerk/nextjs/server"
+import { auth, currentUser } from "@clerk/nextjs/server"
 import { ChatWorkspace } from "@/components/chat-workspace"
 import { isConversationId } from "@/lib/backend"
 import { route } from "@/lib/language"
@@ -16,14 +16,15 @@ export default async function ChatPage({
   if (id && (id.length !== 1 || !isConversationId(id[0]))) notFound()
   const query = (Array.isArray(q) ? q[0] : q)?.slice(0, 500)
   const { userId } = await auth()
-  if (!userId) {
-    const back =
-      route(lang, id ? `chat/${id[0]}` : "chat") +
-      (query ? `?q=${encodeURIComponent(query)}` : "")
-    redirect(
-      `${route(lang, "sign-in")}?redirect_url=${encodeURIComponent(back)}`
-    )
-  }
+  const back =
+    route(lang, id ? `chat/${id[0]}` : "chat") +
+    (query ? `?q=${encodeURIComponent(query)}` : "")
+  const next = `?redirect_url=${encodeURIComponent(back)}`
+  if (!userId) redirect(route(lang, "sign-in") + next)
+  // A Clerk outage must not lock people out of the chat over a questionnaire.
+  const user = await currentUser().catch(() => null)
+  if (user && !user.publicMetadata.profile)
+    redirect(route(lang, "onboarding") + next)
   return (
     <ChatWorkspace
       userId={userId}

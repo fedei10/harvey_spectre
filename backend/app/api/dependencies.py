@@ -34,6 +34,13 @@ def get_feedback_store(request: Request):
     return store
 
 
+def get_profile_store(request: Request):
+    store = getattr(request.app.state, "profiles", None)
+    if store is None:
+        raise HTTPException(503, "Profile storage is not configured.")
+    return store
+
+
 async def chat_rate_limit(request: Request, user: dict = Depends(current_user)) -> None:
     """429 with Retry-After once a user exceeds the per-minute chat budget."""
     limiter = getattr(request.app.state, "rate_limiter", None)

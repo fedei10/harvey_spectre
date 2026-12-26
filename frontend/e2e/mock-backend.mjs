@@ -57,6 +57,13 @@ const server = createServer(async (request, response) => {
     response.end()
     return
   }
+  if (request.url === "/v1/profile" && request.method === "PUT") {
+    const { profile, study_level, goals } = await json(request)
+    const ok = profile === "law_student" && study_level === "master" && goals.join() === "study,research"
+    response.writeHead(ok ? 204 : 422)
+    response.end()
+    return
+  }
   if (request.url === "/v1/feedback" && request.method === "POST") {
     feedback.push(await json(request))
     response.writeHead(204)
