@@ -60,7 +60,8 @@ export function messageSources(message: ChatMessage): ChatSource[] {
           ]
             .filter(Boolean)
             .join(" – "),
-          excerpt: string(item.text),
+          // Shown as plain text: drop the corpus's Markdown heading and bold marks.
+          excerpt: string(item.text).replace(/^#{1,6}\s+|\*\*/gm, ""),
           reference,
           location: string(item.source_path),
           pages: Array.isArray(item.page_range)

@@ -26,7 +26,12 @@ export function linkCitations(text: string, numbers: Map<string, number>) {
     chip(numbers.get(id)!)
   )
   const chips = `(?:<${CITATION_TAG} n="\\d+"></${CITATION_TAG}>[\\s,;]*)+`
-  return linked.replace(
+  // Links render as buttons, which cannot hold the chip's button: keep the label.
+  const unlinked = linked.replace(
+    new RegExp(`\\[([^\\[\\]\\n]*<${CITATION_TAG} n=[^\\[\\]\\n]*)\\]\\([^()\\n]*\\)`, "g"),
+    "$1"
+  )
+  return unlinked.replace(
     new RegExp(`[\\[(【]\\s*(?:sources?\\s*:\\s*)?(${chips})[\\])】]`, "gi"),
     (_, inner: string) => inner.replace(/>[\s,;]+(?=<|$)/g, ">")
   )

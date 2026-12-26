@@ -74,3 +74,20 @@ test("regenerates without duplicating the turn and keeps history on the server",
   await page.reload()
   await expect(page.locator(".history-panel .session-row", { hasText: "Mon bail" })).toBeVisible()
 })
+
+test("a new discussion does not continue the previous one", async ({ page }) => {
+  const answer = page.getByText("Here is the latest verified result.")
+  const send = async (text: string) => {
+    await page.getByLabel("Message à 9anounji").fill(text)
+    await page.getByLabel("Envoyer").click()
+    await expect(answer).toHaveCount(1)
+    await expect(page).toHaveURL(/\/chat\/[\w-]{36}$/)
+    return page.url()
+  }
+  await page.goto("/fr/chat")
+  const first = await send("Première question")
+  await page.getByRole("link", { name: "Nouvelle discussion" }).first().click()
+  await expect(page).toHaveURL(/\/fr\/chat$/)
+  await expect(answer).toHaveCount(0)
+  expect(await send("Deuxième question")).not.toBe(first)
+})

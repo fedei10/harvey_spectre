@@ -47,3 +47,11 @@ test("unknown ids, URLs and plain brackets stay as written", () => {
   assert.equal(linkCitations(text, numbers), text)
   assert.equal(linkCitations("Rien à citer.", new Map()), "Rien à citer.")
 })
+
+test("a markdown link around an id keeps its label and the chip only", () => {
+  assert.equal(
+    linkCitations(`Voir [art. 5 \`${A}\`](https://example.com/x).`, numbers),
+    `Voir art. 5 ${chip(1)}.`
+  )
+  assert.equal(linkCitations(`[${A}](${A})`, numbers).includes("["), false)
+})

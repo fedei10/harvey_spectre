@@ -109,7 +109,7 @@ export function ChatMessage({
         const summary = toolSummary(activity)
         return (
           <React.Fragment key={activity.id}>
-            <Tool defaultOpen={activity.state === "error"}>
+            <Tool>
               <ToolHeader
                 type="dynamic-tool"
                 toolName={activity.name}

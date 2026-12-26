@@ -25,7 +25,7 @@ import { useConversations, type ConversationEntry } from "@/lib/conversations"
 
 export function ChatWorkspace({
   userId,
-  conversationId,
+  conversationId: pageId,
   isNew,
   initialQuery,
 }: {
@@ -41,6 +41,14 @@ export function ChatWorkspace({
   const { user } = useUser()
   const path = usePathname()
   const [open, setOpen] = useState(false)
+  // After onSend's replaceState, Next still has /chat mounted and reuses its id
+  // when "new discussion" links back there, so each click brings its own.
+  const [fresh, setFresh] = useState<string>()
+  const conversationId = (isNew && fresh) || pageId
+  const startNew = () => {
+    setFresh(crypto.randomUUID())
+    setOpen(false)
+  }
   // ponytail: not persisted; store it in localStorage if people ask.
   const [collapsed, setCollapsed] = useState(false)
   const alternate = lang === "ar" ? "fr" : "ar"
@@ -77,7 +85,10 @@ export function ChatWorkspace({
       return
     }
     remove(entry.id)
-    if (entry.id === conversationId) router.push(route(lang, "chat"))
+    if (entry.id === conversationId) {
+      startNew()
+      router.push(route(lang, "chat"))
+    }
   }
 
   const sidebar = (drawer: boolean) => (
@@ -105,7 +116,7 @@ export function ChatWorkspace({
       <Link
         className="sidebar-action"
         href={route(lang, "chat")}
-        onClick={() => setOpen(false)}
+        onClick={startNew}
       >
         <SquarePen size={16} aria-hidden="true" />
         {t("Nouvelle discussion", "محادثة جديدة")}
@@ -177,6 +188,7 @@ export function ChatWorkspace({
       <Link
         className="icon-button sidebar-new"
         href={route(lang, "chat")}
+        onClick={startNew}
         aria-label={t("Nouvelle discussion", "محادثة جديدة")}
         title={t("Nouvelle discussion", "محادثة جديدة")}
       >
@@ -212,7 +224,7 @@ export function ChatWorkspace({
             conversationId={conversationId}
             restore={!isNew}
             onSend={onSend}
-            initialQuery={isNew ? initialQuery : undefined}
+            initialQuery={isNew && !fresh ? initialQuery : undefined}
             leading={leading}
           />
         </div>
