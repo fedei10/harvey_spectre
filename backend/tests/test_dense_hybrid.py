@@ -1,4 +1,5 @@
 """Phases IV–V: embedding cache, kNN requests, fusion, diversity, reranking."""
+import asyncio
 import tempfile
 from pathlib import Path
 from unittest.mock import AsyncMock
@@ -45,6 +46,7 @@ def test_cache_embeds_each_text_once():
         second = CachedEmbedder(inner, Path(directory) / "v.sqlite").embed_documents(["b", "a", "c"])
         assert inner.documents == 3 + 1  # "a" twice in the first call, then only "c"
         np.testing.assert_allclose(first[0], second[1])
+        assert len(asyncio.run(asyncio.to_thread(cached.embed_documents, ["a"]))) == 1  # dense_tools does this
 
 
 def test_knn_request_is_filtered_and_mapping_is_quantized_cosine():

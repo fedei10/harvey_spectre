@@ -59,7 +59,8 @@ def deduplicate(hits: Sequence[LegalSearchHit]) -> list[LegalSearchHit]:
 
 
 # H05: (lexical, dense) for questions that cite no text; references skip dense.
-DENSE_WEIGHTS = (0.5, 0.5)
+# Measured on the dev questions: 0.1 to 0.4 lexical give the same top five.
+DENSE_WEIGHTS = (0.3, 0.7)
 
 
 def _tokens(hit: LegalSearchHit) -> set[str]:

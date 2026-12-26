@@ -76,9 +76,10 @@ async def pipelines(split: str, index: str, vectors: str, only: list[str] | None
 
     configs = {
         "lexical": lexical, "dense": dense, "hybrid": hybrid,
-        "hybrid_dense_heavy": HybridLegalRetriever(lexical, dense, weights=(0.3, 0.7)),
+        **{f"hybrid_{w}": HybridLegalRetriever(lexical, dense, weights=(w, 1 - w)) for w in (0.5, 0.4, 0.2, 0.1)},
         "hybrid_laws": HybridLegalRetriever(LawsOnly(), dense),
         "hybrid_rerank": RerankingRetriever(hybrid, models, depth=30),
+        "hybrid_rerank_10": RerankingRetriever(hybrid, models, depth=10),
         "hybrid_laws_rerank": RerankingRetriever(HybridLegalRetriever(LawsOnly(), dense), models, depth=30),
     }
     report, details = {}, {}

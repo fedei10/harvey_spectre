@@ -148,7 +148,39 @@ All stages run offline from `backend/` with `PYTHONPATH=.`. Outputs that are der
 | XI Production | `legal_rag/resilience.py`, `infrastructure/redis/rate_limit.py`, `GET /api/v1/health/retrieval`, `.github/workflows/ci.yml` | `scripts/load_test.py` |
 | XII Self-improvement | `legal_rag/improvement.py`, `legal_rag/web_law.py`, `repositories/improvement.py`, `infrastructure/postgres/signals.py` | `scripts/improvement_loop.py collect/missing-laws/gaps/discover/review/publish/stage/queue` |
 
-The chat graph still exposes the same tools. Its retriever is assembled in the lifespan in this order: `LEGAL_RETRIEVER` (`lexical` by default, `bm25` for the original), then the circuit breaker and metrics, then the cache (`LEGAL_SEARCH_CACHE_SECONDS`, 0 turns it off), and finally evidence grading when `LEGAL_RESEARCH_GRADING=true`. `CHAT_RATE_LIMIT_PER_MINUTE` (0 turns it off) limits each Clerk user. It uses Redis when Redis is reachable and an in-process window otherwise. The research graph (`build_research_graph`) is a separate, tested LangGraph: it routes, retrieves, grades, rewrites, answers, verifies and abstains. It is not yet wired to an HTTP route.
+### Hybrid search
+
+`LEGAL_RETRIEVER=hybrid` adds dense search and reciprocal rank fusion to the lexical retriever.
+
+```mermaid
+flowchart LR
+    Q[Question] --> R{Cites a law or article?}
+    R -->|yes| L[Lexical search, unchanged]
+    R -->|no| B[Lexical search, all texts]
+    R -->|no| D[Dense search, laws only]
+    B --> F[RRF 0.3 / 0.7, dedup, two passages per act]
+    D --> F
+    D -.->|models down| L
+```
+
+- Vectors are in their own index (`tunisian_legal_vectors` alias): 44,539 passages of laws, decree-laws and organic laws, BGE-M3, 1,024 dimensions. The text index is never written. Decrees and orders are reached by lexical search only.
+- The models run on the host: `cd backend && PYTHONPATH=. venv/bin/python -m scripts.serve_models` (port 8011, about 1.3 GB of GPU memory, needs `requirements-ml.txt`). When they are down, search falls back to lexical and logs `dense search skipped`.
+- After a corpus release, build and alias a new version: `scripts/dense_tools.py build-index --index tunisian_legal --out tunisian_legal_vectors_v2 --model bge-m3 --device cuda`. It resumes, and only embeds changed texts. `EMBEDDING_CACHE_DIR` moves the vector cache.
+- Rollback: `LEGAL_RETRIEVER=lexical`, then recreate the backend container.
+
+Measured on 2026-12-26 with `scripts/evaluate_hybrid.py`, on 40 questions written before any dense run, each in French and Arabic. A hit is the governing law in the top five.
+
+| Configuration | French | Arabic | Exact references (138) | Median, French |
+|---|---:|---:|---:|---:|
+| Lexical | 15% | 0% | 98.6% | 27 ms |
+| Dense | 72.5% | 60% | not used | 22 ms |
+| **Hybrid (live)** | **77.5%** | **65%** | **98.6%** | **42 ms** |
+| Hybrid, BGE reranker | 75% | 65% | 98.6% | 688 ms |
+| Hybrid, laws only, BGE reranker | 72.5% | 65% | 21.7% | 688 ms |
+
+`LEGAL_RERANK=true` (with `serve_models --reranker bge-reranker-v2-m3`) stays off: no gain in the top five at 16 times the latency. The questions and labels were drafted by a model, not reviewed by a jurist. They check the law, not the article, and say nothing about whether it is in force. Citation correctness and legal validity were not part of this evaluation.
+
+The chat graph still exposes the same tools. Its retriever is assembled in the lifespan in this order: `LEGAL_RETRIEVER` (`lexical` by default, `hybrid`, or `bm25` for the original), then the circuit breaker and metrics, then the cache (`LEGAL_SEARCH_CACHE_SECONDS`, 0 turns it off), and finally evidence grading when `LEGAL_RESEARCH_GRADING=true`. `CHAT_RATE_LIMIT_PER_MINUTE` (0 turns it off) limits each Clerk user. It uses Redis when Redis is reachable and an in-process window otherwise. The research graph (`build_research_graph`) is a separate, tested LangGraph: it routes, retrieves, grades, rewrites, answers, verifies and abstains. It is not yet wired to an HTTP route.
 
 The improvement loop never indexes anything by itself. Gaps become candidates only from `OFFICIAL_DOMAINS`. A person approves each candidate before it is staged. Staged pages carry `corpus: "web-official"` and `needs_legal_review`, and reach the index only through a corpus release that passes the regression gate.
 

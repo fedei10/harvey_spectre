@@ -107,7 +107,8 @@ class CachedEmbedder:
         self.name = embedder.name
         self.dimensions = embedder.dimensions
         path.parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(path)
+        # Callers embed one batch at a time, each in a worker thread.
+        self.db = sqlite3.connect(path, check_same_thread=False)
         self.db.execute("CREATE TABLE IF NOT EXISTS vectors (model TEXT, digest TEXT, vector BLOB, PRIMARY KEY (model, digest))")
 
     @staticmethod
