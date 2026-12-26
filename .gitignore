@@ -1,6 +1,7 @@
 # Track the applications, architecture guidance and local service definition.
 /*
 !/.gitignore
+!/README.md
 !/backend/
 !/frontend/
 !/observability/
