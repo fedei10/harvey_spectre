@@ -8,3 +8,8 @@
 - The owner is implementing the new RAG pipeline manually. Implement individual stages only when explicitly requested. Keep the removed PostgreSQL retriever out of the graph. Preserve datasets, segmentation scripts and unrelated working-tree edits.
 - Use isolated providers, temporary JSONL files and in-memory checkpoints in automated tests. The opt-in PostgreSQL test writes checkpoints and requires a dedicated test database. Keep secrets out of code, logs and documentation.
 - Follow `frontend/AGENTS.md` before editing frontend code.
+
+## Local diagnostics
+
+- For a runtime bug, start with `bash observability/debug.sh --errors` or `bash observability/debug.sh <X-Request-ID>`. The Grafana connector can query Loki UID `harvey-logs` and Prometheus UID `harvey-metrics`. See [the diagnostics guide](observability/README.md).
+- Follow the request UUID through proxy, backend and graph events. Use the separate `graph_start.run_id` for LangSmith. A stream can emit an error with HTTP 200 and still end with done. Keep prompts, answers, Clerk IDs, checkpoint keys, secrets and tool payloads out of telemetry.

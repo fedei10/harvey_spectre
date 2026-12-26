@@ -146,11 +146,54 @@ All stages run offline from `backend/` with `PYTHONPATH=.`. Outputs that are der
 | IX Context engineering | `legal_rag/context.py` (prompt versions in `PROMPTS`) | — |
 | X End-to-end evaluation | `legal_rag/evaluation/end_to_end.py` | `scripts/evaluate_end_to_end.py seed/run [--no-llm] [--robustness]` |
 | XI Production | `legal_rag/resilience.py`, `infrastructure/redis/rate_limit.py`, `GET /api/v1/health/retrieval`, `.github/workflows/ci.yml` | `scripts/load_test.py` |
-| XII Self-improvement | `legal_rag/improvement.py`, `repositories/improvement.py` | `scripts/improvement_loop.py collect/gaps/discover/review/stage/queue` |
+| XII Self-improvement | `legal_rag/improvement.py`, `legal_rag/web_law.py`, `repositories/improvement.py`, `infrastructure/postgres/signals.py` | `scripts/improvement_loop.py collect/missing-laws/gaps/discover/review/publish/stage/queue` |
 
 The chat graph still exposes the same tools. Its retriever is assembled in the lifespan in this order: `LEGAL_RETRIEVER` (`lexical` by default, `bm25` for the original), then the circuit breaker and metrics, then the cache (`LEGAL_SEARCH_CACHE_SECONDS`, 0 turns it off), and finally evidence grading when `LEGAL_RESEARCH_GRADING=true`. `CHAT_RATE_LIMIT_PER_MINUTE` (0 turns it off) limits each Clerk user. It uses Redis when Redis is reachable and an in-process window otherwise. The research graph (`build_research_graph`) is a separate, tested LangGraph: it routes, retrieves, grades, rewrites, answers, verifies and abstains. It is not yet wired to an HTTP route.
 
 The improvement loop never indexes anything by itself. Gaps become candidates only from `OFFICIAL_DOMAINS`. A person approves each candidate before it is staged. Staged pages carry `corpus: "web-official"` and `needs_legal_review`, and reach the index only through a corpus release that passes the regression gate.
+
+Missing statutes take a shorter path. The chat stream stores a signal in `chat_gap_signals` (question text, no user id) when a statute the user named is not in the index; `collect --chat` turns signals into gaps, and `missing-laws` adds the statutes that only Arabic issues print. `discover` downloads official copies and keeps one only if `web_law.check_law` accepts it: French, the expected number, articles in sequence. After `review`, `publish --index NAME` writes its articles straight into that index. It is safe to repeat and must be repeated after each new index. To undo it, delete by `corpus: "web-official"`. The checks do not establish that a law is in force.
+
+### PDF library
+
+`/bibliotheque` searches the official PDFs on the external disk: JORT issues (`jort-pdfs/`, with their Markdown text), the statutes printed in them, and the circulars and notes of `tunisian_legal_corpus/`. The index is one SQLite FTS5 file, `dataset2/derived/library/library.sqlite`. Pages and PDFs are public, like the publications themselves; the service is read-only and returns only files the index names.
+
+It runs on the host, not in Compose, because Docker Desktop cannot mount the external disk. The frontend reaches it through `LIBRARY_URL`.
+
+```sh
+# from backend/, with PYTHONPATH=.
+venv/bin/python -m scripts.build_library --segments ../dataset2/segments_fr_clean.v10.jsonl  # after each corpus version
+venv/bin/python -m scripts.serve_library                                                     # port 8010, keep running
+```
+
+### Rebuilding the French dataset
+
+`dataset2/*.py` is versioned; the data beside it is not. Never edit a published JSONL in place: build the next version, check it, then switch.
+
+```sh
+# from dataset2/
+python3 test_segmentation.py && python3 test_make_fr_clean.py
+python3 segmentation.py --lang fr --output segments_fr.v7.jsonl
+python3 make_fr_clean.py segments_fr.v7.jsonl segments_fr_clean.v7.jsonl
+
+# from backend/, with PYTHONPATH=. and Elasticsearch running
+venv/bin/python scripts/corpus_release.py --dataset ../dataset2/segments_fr_clean.v7.jsonl build v7
+ELASTICSEARCH_INDEX=tunisian_legal venv/bin/python scripts/corpus_release.py index create 7
+ELASTICSEARCH_INDEX=tunisian_legal_v7 venv/bin/python -m scripts.index_legal_corpus --dataset ../dataset2/segments_fr_clean.v7.jsonl
+ELASTICSEARCH_INDEX=tunisian_legal venv/bin/python scripts/corpus_release.py index promote 7
+```
+
+The application then reads `ELASTICSEARCH_INDEX=tunisian_legal`, an alias, so later versions switch and roll back without a configuration change. `tunisian_legal_chunks_v1` is a concrete index and cannot also be an alias.
+
+- `text` holds source text only. Titles and article labels are separate fields; `embedding_text` joins them when embedding.
+- An annex (`is_annex`) shares its approving act's `parent_id`, and its title starts with "Annexe —". An article whose act is unknown has no title and carries `uncertain_parent`.
+- A code, convention or constitution printed without its adopting act takes its own heading as title and carries `title_from_heading`; it has no `instrument_number`. A second code printed after the first starts its own text when the article numbering restarts.
+- `backend/scripts/grading_sheet.py` turns a questions file into a spreadsheet for a lawyer to grade and imports the grades as qrels.
+- `legal_rag/code_names.py` resolves "article N of code X" (or the Constitution) for search and `lookup_legal_reference`. It returns the article as first published plus laws that restate it as "(nouveau)"; it does not know about repeals. Add a line to `CODES` for a new code.
+- `dataset2/pist_recover.py` fetches French gazettes missing from `journal-officiel/` from pist.tn and accepts one only when its masthead matches. `merge` puts re-split issues into a new dataset version.
+- `dataset2/pist_correct.py` compares the laws with the pist.tn catalogue: `restore` puts back headings the scan lost and removes invented articles (in copies, never in `journal-officiel/`), `plan`/`apply` correct misread law numbers. The catalogue has mistakes too: check each proposal against the printed gazette and list the refuted ones in `CATALOGUE_ERRORS`.
+- `scripts/build_code_status.py` lists every change to the Code de commerce, Code du travail and Code des sociétés commerciales (`legal_rag/code_status.py`) for a jurist to check. It writes `dataset2/code_status/` and does not affect search. `legal_graph.py` follows laws cited by number; this follows codes cited by name.
+- A release stores a text hash and a whole-record hash per chunk. `diff` and `apply` use the second, so a corrected title is re-indexed and a record that stops being legal is deleted. Moving judgments between releases uses the first.
 
 ## Decisions and extraction strategy
 
