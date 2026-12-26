@@ -3,11 +3,18 @@
 !/.gitignore
 !/backend/
 !/frontend/
+!/observability/
 !/docker-compose.yml
+!/docker-compose.demo.yml
 !/AGENTS.md
 !/docs/
 /docs/*
 !/docs/ARCHITECTURE.md
+# The dataset stays local; the scripts that build it are versioned.
+!/dataset2/
+/dataset2/*
+!/dataset2/*.py
+!/dataset2/requirements.txt
 
 # Python virtual environments, including renamed local copies.
 venv/
