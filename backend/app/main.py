@@ -29,6 +29,8 @@ from app.ai_engineering.legal_rag.resilience import (
 )
 
 from app.ai_engineering.legal_rag.retrieval import (
+    ArabicEditionRetriever,
+    ArabicGapDense,
     BM25LegalRetriever,
     DenseLegalRetriever,
     HybridLegalRetriever,
@@ -87,10 +89,19 @@ async def lifespan(app: FastAPI):
             ),
         )
 
+        arabic = None
         if elasticsearch_settings.LEGAL_RETRIEVER == "hybrid":
             models = RemoteModels(elasticsearch_settings.MODEL_SERVER_URL, elasticsearch_settings.MODEL_SERVER_TIMEOUT)
             dense = DenseLegalRetriever(elasticsearch_client, elasticsearch_settings.LEGAL_VECTOR_INDEX, models)
-            retriever = HybridLegalRetriever(retriever, CircuitBreakerRetriever(dense, threshold=3))
+            dense = CircuitBreakerRetriever(dense, threshold=3)
+            if elasticsearch_settings.LEGAL_ARABIC_INDEX:
+                edition = DenseLegalRetriever(elasticsearch_client, elasticsearch_settings.LEGAL_ARABIC_INDEX, models)
+                gaps = ArabicGapDense(dense, edition)
+                arabic = ArabicEditionRetriever(
+                    CircuitBreakerRetriever(HybridLegalRetriever(retriever, gaps)), gaps, elasticsearch_client,
+                    elasticsearch_settings.LEGAL_ARABIC_INDEX,
+                )
+            retriever = HybridLegalRetriever(retriever, dense)
             if elasticsearch_settings.LEGAL_RERANK:
                 retriever = RerankingRetriever(retriever, models)
 
@@ -109,6 +120,7 @@ async def lifespan(app: FastAPI):
             elasticsearch_client,
             elasticsearch_settings.ELASTICSEARCH_INDEX,
             retriever,
+            arabic,
         )
 
         # Compile the agent graph.

@@ -8,6 +8,7 @@ from app.ai_engineering.legal_rag.provisions import question_refs
 from elasticsearch import AsyncElasticsearch, ConnectionError, ConnectionTimeout, NotFoundError
 from langchain_core.tools import BaseTool, ToolException, tool
 
+from app.ai_engineering.legal_rag.ingestion_policy import is_arabic_dominant
 from app.ai_engineering.legal_rag.lexical import STATUTES
 from app.infrastructure.elasticsearch.search import fetch_neighbor_chunks
 
@@ -51,7 +52,12 @@ class LegalSearchInput(BaseModel):
         return value
 
 
-async def _neighbor_chunks(client: AsyncElasticsearch, index_name: str, hits: list) -> list:
+def index_of(citation_id: str, index_name: str, arabic) -> str:
+    """The index that holds a passage: the Arabic edition has its own."""
+    return arabic.index_name if arabic is not None and "/ar/" in citation_id else index_name
+
+
+async def _neighbor_chunks(client: AsyncElasticsearch, index_name: str, hits: list, arabic=None) -> list:
     """The articles around the best statute found.
 
     A search shows at most two passages per act, which can hide the next
@@ -61,7 +67,8 @@ async def _neighbor_chunks(client: AsyncElasticsearch, index_name: str, hits: li
     if anchor is None:
         return []
     try:
-        around = await fetch_neighbor_chunks(client, index_name, anchor.chunk_id, before=1, after=3)
+        around = await fetch_neighbor_chunks(
+            client, index_of(anchor.chunk_id, index_name, arabic), anchor.chunk_id, before=1, after=3)
     except (ConnectionError, ConnectionTimeout, NotFoundError):
         return []
     shown = {hit.chunk_id for hit in hits}
@@ -72,6 +79,7 @@ def create_legal_search_tool(
     retriever: LegalRetriever,
     client: AsyncElasticsearch | None = None,
     index_name: str | None = None,
+    arabic=None,
 ) -> BaseTool:
 
     @tool(
@@ -103,17 +111,23 @@ def create_legal_search_tool(
         current legal validity.
         """
 
+        question = user_question(runtime) or query
+        # The agent searches in French; the question's language decides the edition.
+        source, extra = retriever, {}
+        if arabic is not None and is_arabic_dominant(question):
+            source, extra = arabic, {"question": question}
         try:
-            hits = await retriever.search(query=query, top_k=top_k)
+            hits = await source.search(query=query, top_k=top_k, **extra)
             hits = hits[:top_k]
             if client is not None and index_name:
                 # Extra context after the results, never instead of one.
-                hits = [*hits, *await _neighbor_chunks(client, index_name, hits)]
+                around = await _neighbor_chunks(client, index_name, hits, arabic)
+                hits = [*hits, *(await arabic.in_arabic(around) if source is arabic else around)]
         except (ConnectionError, ConnectionTimeout, NotFoundError) as exc:
             logger.warning("Legal search unavailable (%s)", type(exc).__name__)
             raise ToolException("The indexed legal sources are currently unavailable.") from exc
 
-        return tool_context(hits, question_refs(query), user_question(runtime) or query, len(hits))
+        return tool_context(hits, question_refs(query), question, len(hits))
 
     search_legal_documents.handle_tool_error = True
     return search_legal_documents

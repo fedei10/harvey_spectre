@@ -1,6 +1,7 @@
 import asyncio
 import inspect
 import logging
+import re
 
 
 from elasticsearch import AsyncElasticsearch
@@ -10,6 +11,7 @@ from app.schemas.legal_search import LegalSearchHit
 from app.infrastructure.elasticsearch.search import (
     execute_bm25_search,
     execute_query,
+    fetch_arabic_editions,
 )
 
 from app.ai_engineering.legal_rag.dense import knn_clause
@@ -160,6 +162,84 @@ class HybridLegalRetriever:
         if self.mmr:
             fused = maximal_marginal_relevance(fused, top_k * 3)
         return diversify(fused, top_k, self.max_per_parent)
+
+
+# "الفصول 14 و15" without a law number names no text, and the French index cannot match it.
+ARABIC_ARTICLES = re.compile(r"(?:ال)?(?:فصل|فصول|مادة|مواد)(?:\s+و?\d+)+")
+ARABIC_ONLY = {"term": {"fr_missing": True}}
+
+
+class ArabicGapDense:
+    """The dense search, plus the laws whose French text is missing from the corpus.
+
+    One multilingual model embeds both editions, so the scores compare. The rest
+    of the Arabic edition stays out: it only covers recent laws, and ranking it
+    against the French one pushed the older governing law down (measured)."""
+
+    def __init__(self, dense, arabic: DenseLegalRetriever):
+        self.dense, self.arabic = dense, arabic
+
+    async def search(self, query: str, top_k: int = 5, filters: list[dict] | None = None) -> list[LegalSearchHit]:
+        extra = {"filters": filters} if filters else {}
+        hits, gaps = await asyncio.gather(
+            self.dense.search(query, top_k=top_k, **extra),
+            self.arabic.search(query, top_k=top_k, filters=[ARABIC_ONLY, *(filters or [])]),
+            return_exceptions=True,
+        )
+        if isinstance(hits, BaseException):
+            raise hits
+        if isinstance(gaps, BaseException):
+            logger.warning("arabic search skipped error=%s", type(gaps).__name__)
+            return hits
+        return sorted([*hits, *gaps], key=lambda hit: -hit.score)[:top_k]
+
+
+class ArabicEditionRetriever:
+    """For questions asked in Arabic: `base` ranks, then each result is shown in
+    its official Arabic wording when it exists. Older laws stay in French.
+
+    The agent searches in French. Its translation can lose the term an
+    Arabic-only law uses, so such a law also joins when it ranks among the best
+    `question_depth` meanings for the user's own question. Fusing the two whole
+    rankings was worse at every weight (measured)."""
+
+    def __init__(self, base, gaps: ArabicGapDense, client: AsyncElasticsearch, index_name: str, question_depth: int = 10):
+        self.base, self.gaps, self.arabic = base, gaps, gaps.arabic
+        self.client, self.index_name = client, index_name
+        self.question_depth = question_depth
+
+    async def search(self, query: str, top_k: int = 5, question: str | None = None) -> list[LegalSearchHit]:
+        numbers = analyze_query(query).law_numbers
+        if not numbers:
+            query = ARABIC_ARTICLES.sub(" ", query).strip() or query
+        hits = list(await self.base.search(query, top_k=top_k))  # the cache keeps its own list
+        if question and not numbers and self.question_depth:
+            try:
+                nearest = await self.gaps.search(question[:500], top_k=self.question_depth)
+            except Exception as error:
+                logger.warning("arabic search skipped error=%s", type(error).__name__)
+                nearest = []
+            known = {hit.chunk_id for hit in hits}
+            for rank, hit in enumerate(nearest):
+                if "/ar/" in hit.source_path and hit.chunk_id not in known:
+                    hits.insert(rank, hit)
+            hits = hits[:top_k]
+        if numbers and not any(hit.law_number in numbers for hit in hits):
+            try:
+                hits = [*await self.arabic.search(query, top_k, [{"terms": {"law_number": list(numbers)}}]), *hits][:top_k]
+            except Exception as error:
+                logger.warning("arabic search skipped error=%s", type(error).__name__)
+        return await self.in_arabic(hits)
+
+    async def in_arabic(self, hits: list[LegalSearchHit]) -> list[LegalSearchHit]:
+        """Swap each French passage for its Arabic edition; keep its amendment links."""
+        try:
+            editions = await fetch_arabic_editions(self.client, self.index_name, [hit.chunk_id for hit in hits])
+        except Exception as error:
+            logger.warning("arabic editions skipped error=%s", type(error).__name__)
+            return hits
+        return [editions[hit.chunk_id].model_copy(update={"score": hit.score, "provision_links": hit.provision_links})
+                if hit.chunk_id in editions else hit for hit in hits]
 
 
 class RerankingRetriever:

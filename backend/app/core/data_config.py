@@ -37,6 +37,8 @@ class ElasticsearchSettings(FileSettings):
     LEGAL_RETRIEVER: Literal["bm25", "lexical", "hybrid"] = "lexical"
     # Hybrid only. Vectors live in their own index, so the text index never changes.
     LEGAL_VECTOR_INDEX: str = "tunisian_legal_vectors"
+    # Hybrid only: Arabic edition of the laws, for questions in Arabic. Empty turns it off.
+    LEGAL_ARABIC_INDEX: str = "tunisian_legal_ar"
     MODEL_SERVER_URL: str = "http://127.0.0.1:8011"
     MODEL_SERVER_TIMEOUT: float = 3.0
     LEGAL_RERANK: bool = False

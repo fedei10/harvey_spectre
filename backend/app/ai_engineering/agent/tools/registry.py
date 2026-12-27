@@ -23,6 +23,7 @@ def create_chat_tools(
     elasticsearch_client: AsyncElasticsearch,
     index_name: str,
     retriever,
+    arabic=None,
 ) -> list[BaseTool]:
     web_search_client = FreeLLMSearchClient(
         base_url=settings.FREELLMAPI_BASE_URL,
@@ -31,10 +32,10 @@ def create_chat_tools(
     )
     return [
         create_legal_search_tool(
-            retriever=retriever, client=elasticsearch_client, index_name=index_name
+            retriever=retriever, client=elasticsearch_client, index_name=index_name, arabic=arabic
         ),
-        create_lookup_legal_reference_tool(elasticsearch_client, index_name),
-        create_read_legal_document_tool(elasticsearch_client, index_name),
+        create_lookup_legal_reference_tool(elasticsearch_client, index_name, arabic),
+        create_read_legal_document_tool(elasticsearch_client, index_name, arabic),
         create_article_history_tool(elasticsearch_client, index_name),
         prepare_letter,
         create_web_search_tool(client=web_search_client),

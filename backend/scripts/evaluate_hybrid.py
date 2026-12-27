@@ -21,7 +21,7 @@ import numpy as np
 
 from app.ai_engineering.legal_rag.lexical import STATUTES, law_number_variants
 from app.ai_engineering.legal_rag.retrieval import (
-    DenseLegalRetriever, HybridLegalRetriever, LexicalLegalRetriever, RerankingRetriever,
+    ArabicEditionRetriever, ArabicGapDense, DenseLegalRetriever, HybridLegalRetriever, LexicalLegalRetriever, RerankingRetriever,
 )
 from app.core.data_config import ElasticsearchSettings
 from app.infrastructure.elasticsearch.client import create_elasticsearch_client
@@ -37,7 +37,9 @@ def spellings(number: str) -> set[str]:
 
 
 def questions(split: str) -> dict[str, list[dict]]:
-    rows = [json.loads(line) for line in (DATA / "real/law_level.jsonl").open()]
+    # "final": Arabic questions frozen before the Arabic index was first searched.
+    source = "real/arabic_test.jsonl" if split == "final" else "real/law_level.jsonl"
+    rows = [json.loads(line) for line in (DATA / source).open()]
     groups = {f"everyday_{lang}": [r | {"laws": set().union(*map(spellings, r["law_numbers"]))}
                                    for r in rows if r["split"] == split and r["language"] == lang] for lang in ("fr", "ar")}
     known = [json.loads(line) for line in (DATA / "known_items/questions.jsonl").open()]
@@ -74,7 +76,13 @@ async def pipelines(split: str, index: str, vectors: str, only: list[str] | None
         async def search(self, query, top_k=5):
             return await lexical.search(query, top_k=top_k, filters=LAW_FILTER)
 
+    arabic_index = ElasticsearchSettings().LEGAL_ARABIC_INDEX
+    arabic = DenseLegalRetriever(client, arabic_index, models)
+    gaps = ArabicGapDense(dense, arabic)
+
     configs = {
+        "arabic_only": arabic,
+        "arabic": ArabicEditionRetriever(HybridLegalRetriever(lexical, gaps), gaps, client, arabic_index),
         "lexical": lexical, "dense": dense, "hybrid": hybrid,
         **{f"hybrid_{w}": HybridLegalRetriever(lexical, dense, weights=(w, 1 - w)) for w in (0.5, 0.4, 0.2, 0.1)},
         "hybrid_laws": HybridLegalRetriever(LawsOnly(), dense),
@@ -144,7 +152,7 @@ async def compare_models(names: list[str], split: str, device: str, batch: int, 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=("models", "pipelines"))
-    parser.add_argument("--split", choices=("dev", "test"), default="dev")
+    parser.add_argument("--split", choices=("dev", "test", "final"), default="dev")
     parser.add_argument("--models", default="e5-small,bge-m3")
     parser.add_argument("--only", help="comma-separated pipeline names")
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cuda")

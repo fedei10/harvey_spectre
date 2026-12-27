@@ -1,7 +1,9 @@
 import logging
 
 from langgraph.prebuilt import ToolRuntime
+from app.ai_engineering.agent.tools.legal_search import index_of
 from app.ai_engineering.agent.tools.provision_context import tool_context, user_question
+from app.ai_engineering.legal_rag.ingestion_policy import is_arabic_dominant
 from app.ai_engineering.legal_rag.provisions import provision_refs
 from app.ai_engineering.legal_rag.corpus.references import find_instruments
 
@@ -84,7 +86,7 @@ def _unavailable(exc: Exception) -> ToolException:
     return ToolException("The indexed legal sources are currently unavailable.")
 
 
-def create_read_legal_document_tool(client: AsyncElasticsearch, index_name: str) -> BaseTool:
+def create_read_legal_document_tool(client: AsyncElasticsearch, index_name: str, arabic=None) -> BaseTool:
     @tool("read_legal_document", args_schema=ReadLegalDocumentInput)
     async def read_legal_document(citation_id: str, before: int = 2, after: int = 2) -> str:
         """
@@ -97,7 +99,8 @@ def create_read_legal_document_tool(client: AsyncElasticsearch, index_name: str)
         the same citation fields as a search.
         """
         try:
-            hits = await fetch_neighbor_chunks(client, index_name, citation_id, before, after)
+            hits = await fetch_neighbor_chunks(
+                client, index_of(citation_id, index_name, arabic), citation_id, before, after)
         except (ConnectionError, ConnectionTimeout, NotFoundError) as exc:
             raise _unavailable(exc) from exc
         return build_legal_context(hits)
@@ -106,7 +109,7 @@ def create_read_legal_document_tool(client: AsyncElasticsearch, index_name: str)
     return read_legal_document
 
 
-def create_lookup_legal_reference_tool(client: AsyncElasticsearch, index_name: str) -> BaseTool:
+def create_lookup_legal_reference_tool(client: AsyncElasticsearch, index_name: str, arabic=None) -> BaseTool:
     @tool("lookup_legal_reference", args_schema=LookupLegalReferenceInput, response_format="content_and_artifact")
     async def lookup_legal_reference(
         law_number: str | None = None,
@@ -154,18 +157,18 @@ def create_lookup_legal_reference_tool(client: AsyncElasticsearch, index_name: s
         kinds = {i.type for i in find_instruments(question) if law_number and
                  i.number in {law_number, "19" + law_number}}
         try:
-            hits = await lookup_legal_references(
-                client,
-                index_name,
-                {
-                    "law_number": law_number,
-                    "article_number": article_number,
-                    "jort_number": jort_number,
-                    "publication_year": publication_year,
-                },
-                max(top_k, 20) if refs or kinds else top_k,
-                any_of,
-            )
+            references = {
+                "law_number": law_number,
+                "article_number": article_number,
+                "jort_number": jort_number,
+                "publication_year": publication_year,
+            }
+            size = max(top_k, 20) if refs or kinds else top_k
+            hits = await lookup_legal_references(client, index_name, references, size, any_of)
+            if arabic is not None and is_arabic_dominant(question):
+                if not hits and law_number:  # some laws are only in the Arabic edition
+                    hits = await lookup_legal_references(client, arabic.index_name, references, size, any_of)
+                hits = await arabic.in_arabic(hits)
         except (ConnectionError, ConnectionTimeout, NotFoundError) as exc:
             raise _unavailable(exc) from exc
         if len(kinds) == 1:

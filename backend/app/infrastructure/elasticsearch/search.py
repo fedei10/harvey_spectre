@@ -9,6 +9,7 @@ from app.schemas.legal_search import LegalSearchHit
 SOURCE_FIELDS = [
     "chunk_id",
     "provision_links",
+    "fr_chunk_id",
     "parent_id",
     "title",
     "kind",
@@ -118,6 +119,25 @@ def _to_hits(response: dict[str, Any]) -> list[LegalSearchHit]:
         })
         for hit in response["hits"]["hits"]
     ]
+
+
+async def fetch_arabic_editions(
+    client: AsyncElasticsearch,
+    index_name: str,
+    french_ids: list[str],
+) -> dict[str, LegalSearchHit]:
+    """The Arabic passage of each French passage that has one, by French chunk id."""
+
+    if not french_ids:
+        return {}
+    response = await client.search(
+        index=index_name,
+        query={"bool": {"filter": [{"terms": {"fr_chunk_id": french_ids}}, LEGAL_COLLECTION]}},
+        size=len(french_ids),
+        source_includes=SOURCE_FIELDS,
+        track_total_hits=False,
+    )
+    return {hit.fr_chunk_id: hit for hit in _to_hits(response)}
 
 
 CHUNK_POSITION = re.compile(r":L(\d+):(\d+)$")

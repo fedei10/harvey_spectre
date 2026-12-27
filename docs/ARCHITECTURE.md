@@ -180,6 +180,26 @@ Measured on 2026-12-26 with `scripts/evaluate_hybrid.py`, on 40 questions writte
 
 `LEGAL_RERANK=true` (with `serve_models --reranker bge-reranker-v2-m3`) stays off: no gain in the top five at 16 times the latency. The questions and labels were drafted by a model, not reviewed by a jurist. They check the law, not the article, and say nothing about whether it is in force. Citation correctness and legal validity were not part of this evaluation.
 
+### Arabic questions
+
+The French index has no Arabic text. For a question in Arabic, `ArabicEditionRetriever` adds the Arabic gazette's laws (`tunisian_legal_ar` alias: 6,739 passages of 1,166 laws, 2006 to 2026).
+
+- The French ranking decides the order. A French passage with an Arabic twin (4,676 pairs: same law, article and gazette issue, similar vectors) is shown in its official Arabic wording and keeps its amendment links. Older laws stay in French.
+- Laws whose French text is missing or mostly missing (`fr_missing`, 57 laws, such as 2016-36, 2018-20 and 2018-52) are searched too, with the agent's query and with the user's own question.
+- Ranking the whole Arabic edition against the French one, or fusing the question's results with the query's, lowered the top-five score. Neither is used.
+- French questions do not use this index. If it is down, the French results are returned. `LEGAL_ARABIC_INDEX=` (empty) turns it off.
+- Build: `python3 dataset2/segmentation.py --lang ar --output …/segments.jsonl`, then `cd backend && PYTHONPATH=. venv/bin/python -m scripts.build_arabic_index --segments … --out tunisian_legal_ar_vN --device cuda`, then move the alias.
+
+Measured on 2026-12-27, Arabic questions, governing law in the top five (top ten):
+
+| Questions | Before | With the Arabic edition |
+|---|---:|---:|
+| 31 new ones, written before the index was searched | 74.2% (74.2%) | 80.6% (87.1%) on the first run, 83.9% (90.3%) after splitting long amending articles |
+| 40 earlier test questions | 65% (85%) | 65% (85%) |
+| 43 development questions | 81.4% (88.4%) | 79.1% (88.4%) |
+
+The new set was drafted by a model and includes laws known to be missing in French, so it favours this change. Splitting long articles was prompted by a miss in that set: treat 80.6% as the unbiased figure.
+
 The chat graph still exposes the same tools. Its retriever is assembled in the lifespan in this order: `LEGAL_RETRIEVER` (`lexical` by default, `hybrid`, or `bm25` for the original), then the circuit breaker and metrics, then the cache (`LEGAL_SEARCH_CACHE_SECONDS`, 0 turns it off), and finally evidence grading when `LEGAL_RESEARCH_GRADING=true`. `CHAT_RATE_LIMIT_PER_MINUTE` (0 turns it off) limits each Clerk user. It uses Redis when Redis is reachable and an in-process window otherwise. The research graph (`build_research_graph`) is a separate, tested LangGraph: it routes, retrieves, grades, rewrites, answers, verifies and abstains. It is not yet wired to an HTTP route.
 
 The improvement loop never indexes anything by itself. Gaps become candidates only from `OFFICIAL_DOMAINS`. A person approves each candidate before it is staged. Staged pages carry `corpus: "web-official"` and `needs_legal_review`, and reach the index only through a corpus release that passes the regression gate.

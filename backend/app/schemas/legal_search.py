@@ -25,6 +25,9 @@ class LegalSearchHit(BaseModel):
 
     provision_links: list[dict[str, str]] = Field(default_factory=list, exclude=True)
 
+    # Arabic passages only: the French passage they translate.
+    fr_chunk_id: str | None = Field(default=None, exclude=True)
+
     original_text: str
 
     publication_year: int
