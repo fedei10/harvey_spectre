@@ -11,6 +11,7 @@
 !/docs/
 /docs/*
 !/docs/ARCHITECTURE.md
+!/media/
 # The dataset stays local; the scripts that build it are versioned.
 !/dataset2/
 /dataset2/*

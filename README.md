@@ -8,6 +8,14 @@ A legal research assistant for Tunisian law: a Next.js frontend, a FastAPI
 modular monolith, and a LangGraph agent backed by Elasticsearch, PostgreSQL
 checkpoints and the FreeLLMAPI model gateway.
 
+## Demo
+
+<p align="center">
+  <video src="media/9anounji-pitch.mp4" controls width="800"></video>
+</p>
+
+[Watch the pitch video](media/9anounji-pitch.mp4)
+
 ## Features
 
 - **Chat with citations** — answers grounded in the Tunisian legal corpus,
