@@ -4,22 +4,32 @@
 
 # 9anounji — Harvey Spectre
 
-A legal research assistant for Tunisian law: a Next.js frontend, a FastAPI
-modular monolith, and a LangGraph agent backed by Elasticsearch, PostgreSQL
-checkpoints and the FreeLLMAPI model gateway.
+A legal research assistant for Tunisian law, in French and Arabic. Ask a
+question, get the answer and the law behind it.
+
+It is a Next.js frontend, a FastAPI modular monolith, and a LangGraph agent
+backed by Elasticsearch, PostgreSQL checkpoints and the FreeLLMAPI model gateway.
 
 ## Demo
 
 <p align="center">
-  <video src="media/9anounji-pitch.mp4" controls width="800"></video>
+  <a href="media/9anounji-pitch.mp4">
+    <img src="media/9anounji-pitch-poster.jpg" alt="Watch the 9anounji pitch video" width="800">
+  </a>
 </p>
 
-[Watch the pitch video](media/9anounji-pitch.mp4)
+[Watch the pitch video](media/9anounji-pitch.mp4) (1 min 43 s, 81 MB). It shows a
+cited answer, the history of an article, research mode, the PDF library and a
+question in Arabic. Recorded on the working application; waiting times are sped up.
 
 ## Features
 
 - **Chat with citations** — answers grounded in the Tunisian legal corpus,
   with inline citations and a sources panel.
+- **French and Arabic** — ask in either language; Arabic questions also search
+  the Arabic edition of the law.
+- **Hybrid search** — optional dense vectors (BGE-M3) fused with keyword search,
+  falling back to keywords when the model is down.
 - **Agent tools** — legal document search, official-source lookup, web page
   fetch, article history tracing and letter drafting.
 - **Research mode** — broad questions are split into parallel sub-searches,
@@ -37,7 +47,7 @@ checkpoints and the FreeLLMAPI model gateway.
 | Frontend | Next.js, React, Tailwind, Clerk auth |
 | Backend  | FastAPI, LangGraph, SQLAlchemy |
 | Data     | Elasticsearch, PostgreSQL, Redis |
-| Models   | FreeLLMAPI (OpenAI-compatible), Groq fallback |
+| Models   | Groq and FreeLLMAPI (OpenAI-compatible), BGE-M3 embeddings |
 | Observability | Prometheus, Loki, Grafana (`observability/`) |
 
 ## Layout
@@ -48,23 +58,39 @@ backend/     FastAPI app: api/, services/, ai_engineering/, infrastructure/
 dataset2/    Legal corpus datasets and build scripts (data files are gitignored)
 observability/  Metrics, logs and dashboards provisioning
 docs/        Architecture guide
+media/       Pitch video and its poster
 ```
 
 ## Quick start
 
+You need Docker, a PostgreSQL database, a Clerk application and a FreeLLMAPI
+endpoint. The legal corpus is not in the repository: without an index, the app
+starts but legal search finds nothing.
+
+```bash
+cp backend/.env.example backend/.env            # PostgreSQL, FreeLLMAPI, Groq
+cp frontend/.env.example frontend/.env.local    # Clerk keys
+docker compose up -d --build
+```
+
+Open http://localhost:3000. The API listens on port 8000.
+
+To run the two applications without Docker, with Elasticsearch already running:
+
 ```bash
 # Backend
 cd backend
-cp .env.example .env   # fill in FreeLLMAPI key and model
 python -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
 uvicorn app.main:app --reload
 
-# Frontend
+# Frontend, in another terminal
 cd frontend
-cp .env.example .env.local
-pnpm install && pnpm dev
+npm install && npm run dev
 ```
+
+Building the indexes, hybrid search and the PDF library service are covered in
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for boundaries and
 [AGENTS.md](AGENTS.md) for contribution rules.
