@@ -64,8 +64,8 @@ media/       Pitch video and its poster
 ## Quick start
 
 You need Docker, a PostgreSQL database, a Clerk application and a FreeLLMAPI
-endpoint. The legal corpus is not in the repository: without an index, the app
-starts but legal search finds nothing.
+endpoint. The prepared corpus files that feed the search index are not in the
+repository: until you build an index, legal search finds nothing.
 
 ```bash
 cp backend/.env.example backend/.env            # PostgreSQL, FreeLLMAPI, Groq
@@ -89,11 +89,21 @@ cd frontend
 npm install && npm run dev
 ```
 
-Building the indexes, hybrid search and the PDF library service are covered in
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+## Documentation
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for boundaries and
-[AGENTS.md](AGENTS.md) for contribution rules.
+- [Architecture](docs/ARCHITECTURE.md): boundaries, building the indexes, hybrid
+  search and the PDF library service.
+- [Product](PRODUCT.md) and [design system](DESIGN.md): audience, surfaces and
+  visual rules.
+- [Diagnostics](observability/README.md): tracing a request through logs and metrics.
+- [Contribution rules](AGENTS.md)
+
+## License
+
+The code is under the [MIT License](LICENSE). The frontend template keeps its own
+[MIT notice](frontend/LICENSE), and the brand fonts keep
+[theirs](frontend/public/brand/noto-license.txt). Tunisian legal texts and
+datasets are not covered: they follow the terms of their official sources.
 
 <p align="center">
   <img src="frontend/public/brand/mascot.svg" alt="9anounji mascot" width="96">
