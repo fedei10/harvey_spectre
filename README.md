@@ -12,13 +12,9 @@ backed by Elasticsearch, PostgreSQL checkpoints and the FreeLLMAPI model gateway
 
 ## Demo
 
-<p align="center">
-  <a href="media/9anounji-pitch.mp4">
-    <img src="media/9anounji-pitch-poster.jpg" alt="Watch the 9anounji pitch video" width="800">
-  </a>
-</p>
+https://github.com/user-attachments/assets/74fa0694-7baa-432d-9492-8edcc27ad182
 
-[Watch the pitch video](media/9anounji-pitch.mp4) (1 min 43 s, 81 MB). It shows a
+[Full-quality version](media/9anounji-pitch.mp4) (1 min 43 s, 81 MB). The video shows a
 cited answer, the history of an article, research mode, the PDF library and a
 question in Arabic. Recorded on the working application; waiting times are sped up.
 
@@ -58,7 +54,7 @@ backend/     FastAPI app: api/, services/, ai_engineering/, infrastructure/
 dataset2/    Legal corpus datasets and build scripts (data files are gitignored)
 observability/  Metrics, logs and dashboards provisioning
 docs/        Architecture guide
-media/       Pitch video and its poster
+media/       Pitch video, full quality
 ```
 
 ## Quick start

@@ -18,11 +18,10 @@
 !/docs/
 /docs/*
 !/docs/ARCHITECTURE.md
-# Only the files the README shows; other cuts and exports stay local.
+# Only the video the README links to; other cuts and exports stay local.
 !/media/
 /media/*
 !/media/9anounji-pitch.mp4
-!/media/9anounji-pitch-poster.jpg
 # The dataset stays local; the scripts that build it are versioned.
 !/dataset2/
 /dataset2/*
